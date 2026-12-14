@@ -8,7 +8,7 @@
   <meta property="og:image" content="https://interactive-worlds-two.vercel.app/safari/assets/preview.jpg">
   <meta name="description" content="A sunrise safari in 3D. Meet 35 animals from African savannas, explore their field notes and see them up close.">
   <link rel="icon" href="data:,">
-  <link rel="preload" href="assets/dawn.webp" as="image" crossorigin="anonymous">
+  <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
   <link rel="stylesheet" href="style.css?v=drive">
   <link rel="stylesheet" href="driver.css">
@@ -72,7 +72,7 @@
     <div class="bookhead">
       <h2 id="heading">Field guide</h2>
       <div class="guide-tally"><span id="tally"></span><progress id="sightings" aria-label="Species seen"></progress></div>
-      <button id="close" aria-label="Close field guide" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close" aria-label="Close field guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="guide-tools">
       <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>

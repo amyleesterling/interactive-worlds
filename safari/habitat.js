@@ -27,7 +27,8 @@ export function habitat(scene,renderer) {
   scene.add(rim,fill);
   const field=new T.Group();
   scene.add(field);
-  const skyMap=new T.TextureLoader().load('assets/dawn.webp');
+  // Share the same-origin image request with the CSS loading background.
+  const skyMap=new T.TextureLoader().setCrossOrigin(undefined).load('assets/dawn.webp');
   skyMap.colorSpace=T.SRGBColorSpace;
   skyMap.generateMipmaps=false;
   skyMap.minFilter=T.LinearFilter;
