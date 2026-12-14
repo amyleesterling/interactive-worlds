@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {createRoute} from './wing-route.js';
+import {coastalTour} from './wing-route.js';
 import {floorAhead, elevation} from './island.js';
 
 const {damp,clamp} = T.MathUtils;
@@ -8,25 +8,18 @@ const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle));
 // The whole local tracking space travels. Never overwrite the headset pose,
 // tilt the horizon or put the lead bird on the viewer's head.
 export function wingFlight(rig, birds) {
-  const loop = createRoute();
-  const length = loop.getLength();
-  const ahead = new T.Vector3(), behind = new T.Vector3();
-  const forward = new T.Vector3(), steering = new T.Vector3();
+  const loop = coastalTour();
+  const steering = new T.Vector3();
   const next = new T.Vector3();
   let course, pitch, bank, distance, speed, seconds, free, state, note;
 
   function guidedPose(dt) {
-    distance = (distance+speed*dt)%length;
-    loop.getPointAt(distance/length,rig.position);
-    // Smooth the heading across knots and the join at the start of the loop.
-    loop.getPointAt(((distance+8)%length)/length,ahead);
-    loop.getPointAt(((distance-8+length)%length)/length,behind);
-    forward.subVectors(ahead,behind).normalize();
-    const heading = Math.atan2(-forward.x,-forward.z);
-    const yaw = wrap(heading-course);
+    distance = (distance+speed*dt)%loop.length;
+    const pose=loop.sample(distance,rig.position);
+    const yaw = wrap(pose.heading-course);
     if (dt) bank = damp(bank,clamp(yaw/dt*1.6,-.48,.48),3,dt);
-    course = heading;
-    pitch = Math.asin(forward.y);
+    course = pose.heading;
+    pitch = pose.pitch;
     rig.rotation.set(0,course,0);
   }
 
@@ -49,7 +42,8 @@ export function wingFlight(rig, birds) {
     const climb = Math.asin(clamp(steering.y,-1,1));
     const command = Math.sign(climb)*Math.max(0,Math.abs(climb)-.065);
     const ground = floorAhead(rig.position,course);
-    const safe = clamp((ground+4-rig.position.y)*.13,-.88,1.15);
+    const margin = ground < 2 ? .5 : 4;
+    const safe = clamp((ground+margin-rig.position.y)*.13,-.88,1.15);
     pitch = damp(pitch,clamp(Math.max(command,safe),-.85,1.15),4,dt);
     const step = speed*dt, horizontal = step*Math.cos(pitch);
     next.copy(rig.position);
@@ -79,7 +73,7 @@ export function wingFlight(rig, birds) {
   function update(dt,look) {
     if (state!=='flying') return;
     seconds += dt;
-    speed = damp(speed, free?11:11.5,1.9,dt);
+    speed = damp(speed, free?11:11.5-2.8*T.MathUtils.smoothstep(Math.abs(bank),.15,.34),1.9,dt);
     if (free) freePose(dt,look);
     else guidedPose(dt);
   }

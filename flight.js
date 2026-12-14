@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {coastalTour} from './wing-route.js';
 import {createClouds} from './clouds.js';
 import {falls} from './coast.js';
 import {floorAhead} from './island.js';
@@ -15,6 +16,15 @@ export function createFlight(scene) {
   const clouds = createClouds(scene);
   const position = new T.Vector3();
   const keys = new Set();
+  const tour = coastalTour();
+  const restart = document.querySelector('#restart');
+  let guided = true, progress = 0;
+  function takeOver(){
+    if(!guided) return;
+    guided = false;
+    targetPitch = pitch;
+    restart.hidden = false;
+  }
   let heading, pitch, targetPitch, bank, elapsed;
   let turn = 0, startPitch = null, swoopTime = 0;
   let paused = false;
@@ -43,12 +53,14 @@ export function createFlight(scene) {
 
   pause.onclick = () => setPaused(!paused);
   swoop.onclick = () => {
+    takeOver();
     swoopTime = swoopSeconds;
     swoop.disabled = true;
   };
 
   function point(x, y, dx, dy) {
     if(paused) return;
+    takeOver();
     if(startPitch===null) startPitch = targetPitch;
     const steer = new T.Vector2(dx/72, dy/72).clampLength(0,1);
     turn = Math.abs(dx)>8 ? steer.x : 0;
@@ -65,6 +77,7 @@ export function createFlight(scene) {
   }
 
   function level(){
+    takeOver();
     targetPitch = 0;
     swoopTime = 0;
     swoop.disabled = paused;
@@ -82,33 +95,50 @@ export function createFlight(scene) {
   destination.onclick = orient;
 
   function reset() {
-    elapsed = 0;
-    position.set(-40,85,0);
-    orient();
-    // Approach the cove above the beach with the falls in front.
-    pitch = targetPitch = -.21;
+    elapsed = progress = swoopTime = bank = 0;
+    guided = true;
+    restart.hidden = true;
+    const pose = tour.sample(0,position);
+    heading = pose.heading;
+    pitch = targetPitch = pose.pitch;
     setPaused(false);
   }
+  restart.onclick = reset;
   reset();
 
-  function update(dt, camera, lead) {
-    if(paused) dt = 0;
-    elapsed += dt;
+  function follow(dt){
+    progress = (progress+dt*14)%tour.length;
+    const pose = tour.sample(progress,position);
+    pitch = pose.pitch;
+    heading = pose.heading;
+    bank = damp(bank,pose.bank,4,dt);
+    if(paused) return;
+    const stage = position.y<5 ? 'Skimming the surf' : position.y>140 ? 'Above the ridge' :
+      pitch>.15 ? 'Climbing over the island' : pitch<-.15 ? 'Diving toward the sea' : 'Coastal tour';
+    const hint = stage+' · Drag to steer';
+    if(guide.textContent!==hint)guide.textContent=hint;
+  }
+
+  function swoopAngle(){
+    return Math.sin(2*Math.PI*swoopTime/swoopSeconds);
+  }
+
+  function steer(dt){
     const yawInput = turn + Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
     const rise = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'));
     targetPitch = clamp(targetPitch+rise*dt*.9,-1.12,.9);
     bank = damp(bank,clamp(yawInput,-1,1),5,dt);
     heading -= turnSpeed * bank * dt;
     swoopTime = Math.max(0,swoopTime-dt);
-    const phase = 1 - swoopTime/swoopSeconds;
-    const dive = swoopTime ? -Math.sin(2*Math.PI*phase) : 0;
+    const dive = swoopAngle();
     const boost = Math.max(0, -dive);
     if (!paused && !swoopTime && swoop.disabled) swoop.disabled = false;
 
     const floor = floorAhead(position,heading);
     const clearance = position.y-floor;
     const descent = clamp(targetPitch+dive*.82,-1.22,1.05);
-    const safePitch = clamp((5-clearance)*.095,-1.22,.82);
+    const margin = floor < 2 ? .5 : 5;
+    const safePitch = clamp((margin-clearance)*.095,-1.22,.82);
     const goal = Math.min(Math.max(descent,safePitch),clamp((340-position.y)/35,0,1.05));
     if(!paused){
       let hint = 'Drag to steer · Swipe down to descend';
@@ -123,11 +153,26 @@ export function createFlight(scene) {
     }
     pitch = damp(pitch,goal,5,dt);
     const distance = (14+boost*7)*dt;
-    position.x -= Math.sin(heading)*Math.cos(pitch)*distance;
-    position.z -= Math.cos(heading)*Math.cos(pitch)*distance;
-    position.y = clamp(position.y+Math.sin(pitch)*distance,floorAhead(position,heading),342);
+    // Let the viewer take over just above the waves without teleporting
+    // upward to clear a cliff in the look-ahead sample.
+    const step = floor>position.y+distance ? 0 : Math.cos(pitch)*distance;
+    position.x -= Math.sin(heading)*step;
+    position.z -= Math.cos(heading)*step;
+    const minimum = Math.min(position.y+distance,floorAhead(position,heading));
+    position.y = clamp(position.y+Math.sin(pitch)*distance,minimum,342);
+  }
+  function update(dt, camera, lead) {
+    if(paused) dt = 0;
+    elapsed += dt;
+    if(!paused && keys.size)takeOver();
+    if(guided) follow(dt); else steer(dt);
+    const dive = swoopAngle();
     camera.position.copy(position);
-    camera.rotation.set(pitch-.12,heading,0,'YXZ');
+    // Keep some of the coast in frame while climbing. Look farther down
+    // as the bird crests the ridge to reveal the ocean on the far side.
+    const climb = .64*Math.max(0,pitch);
+    const crest = .18*T.MathUtils.smoothstep(position.y,140,210);
+    camera.rotation.set(pitch-.12-climb-crest,heading,0,'YXZ');
     clouds.update(position);
 
     // Show straight-line distance and height, not distance flown.

@@ -54,12 +54,14 @@ function waveTile() {
   return tile;
 }
 
-export function createOcean(scene, distanceMap) {
+export function createOcean(scene, distanceMap, lead) {
   const material = new T.ShaderMaterial({
     uniforms:{
       shore:{value:distanceMap},
       waves:{value:waveTile()},
-      seconds:{value:0}
+      seconds:{value:0},
+      bird:{value:lead.position},
+      course:{value:new T.Vector3()}
     },
     vertexShader:`
       varying vec3 sea;
@@ -72,6 +74,7 @@ export function createOcean(scene, distanceMap) {
       uniform sampler2D shore;
       uniform sampler2D waves;
       uniform float seconds;
+      uniform vec3 bird,course;
 
       void main() {
         vec2 p = sea.xz;
@@ -119,6 +122,19 @@ export function createOcean(scene, distanceMap) {
         float surf = (1.-smoothstep(1.,22.,beach))*smoothstep(.76,1.2,breaker+lace-.34);
         float foam = clamp(edge*(.64+lace)+surf*smoothstep(.23,.75,sand),0.,1.);
         water = mix(water,vec3(.86,.97,1.),foam);
+        // A soft silhouette travels over the swells only during low passes.
+        // Project it along the sun and break it up with the surface slopes.
+        if(bird.y<6.){
+          vec2 shadow = p-bird.xz+sun.xz*(bird.y/sun.y)+.22*slope;
+          vec2 dir = normalize(course.xz);
+          float along = dot(shadow,dir);
+          float span = abs(dot(shadow,vec2(-dir.y,dir.x)));
+          float blur = .025+.028*bird.y;
+          float body = length(vec2(along*.33,span))-.067;
+          float wing = max(span-.64,abs(along+.30*span*span)-(.10-.095*span));
+          float shade = 1.-smoothstep(-blur,blur,min(body,wing));
+          water *= 1.-.46*shade*(1.-smoothstep(2.,6.,bird.y));
+        }
         float haze = smoothstep(310.,3400.,range);
         gl_FragColor = vec4(mix(water,vec3(.39,.61,.86),haze),1.);
         #include <colorspace_fragment>
@@ -131,5 +147,6 @@ export function createOcean(scene, distanceMap) {
   return (cameraPosition, timeSeconds) => {
     ocean.position.set(cameraPosition.x,0,cameraPosition.z);
     material.uniforms.seconds.value = timeSeconds;
+    material.uniforms.course.value.set(1,0,0).applyQuaternion(lead.quaternion);
   };
 }

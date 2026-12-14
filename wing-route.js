@@ -3,21 +3,21 @@ import * as T from './vendor/three.module.min.js';
 // Metres in the island's coordinate system. These are control points for
 // a closed glide. The first one is also the exact launch and return point.
 const controls = [
-  // Descend into the first cove and lift clear of the ridge between falls.
-  [-40,85,0], [-34,64,-53], [-30,44,-112], [-22,36,-164],
-  [7,54,-212], [55,103,-229], [109,122,-222], [168,89,-214],
-  // Pass the eastern cascade and follow the surf around the headland.
-  [225,36,-213], [277,40,-166], [324,54,-131], [372,41,-115],
-  [421,18,-127], [462,6,-167], [478,6,-227], [479,34,-306],
+  // Dive into the first cove. Ease out of the dive before turning east.
+  [-40,54,0], [-37,26,-47], [-35,1.7,-109], [-7,1.6,-193],
+  [65,2.5,-157], [134,1.9,-62], [193,6,-114], [224,24,-209],
+  // Rise along the second cascade, then dive again at the eastern point.
+  [307,22,-150], [359,3,-105], [412,1.8,-120], [448,2.1,-167],
+  [464,3,-226], [465,30,-306],
   // Ride the updraft over the spine of the island.
   [456,79,-384], [412,120,-434], [353,147,-457], [279,165,-457],
   [201,183,-437], [119,209,-419], [44,223,-408], [-37,205,-420],
   [-120,182,-448], [-204,170,-461], [-284,148,-446], [-351,109,-409],
   // Sweep down the western cape and skim the waves beneath the cliffs.
-  [-411,70,-362], [-422,33,-297], [-384,11,-249], [-324,6,-237],
-  [-262,7,-220], [-221,10,-176], [-207,16,-107], [-212,25,-32],
+  [-411,70,-362], [-422,33,-297], [-384,7,-249], [-324,2,-237],
+  [-262,2.7,-220], [-221,3,-176], [-207,5,-107], [-212,19,-32],
   // Broad turn over open water with no cut at the start of the next lap.
-  [-208,39,23], [-184,54,66], [-140,73,91], [-93,90,85], [-57,100,53]
+  [-208,39,23], [-184,58,66], [-140,74,91], [-93,80,85], [-57,70,53]
 ];
 
 export function createRoute() {
@@ -42,4 +42,27 @@ export function createRoute() {
   route.arcLengthDivisions = 8192;
   route.updateArcLengths();
   return route;
+}
+
+// Use the same track on phones, desktop and in a headset. Smooth the
+// horizontal heading over a wider arc than the bird's vertical motion.
+let route;
+export function coastalTour(){
+  route ??= createRoute();
+  const length=route.getLength();
+  const ahead=new T.Vector3(), behind=new T.Vector3();
+  const pose={heading:0,pitch:0,bank:0};
+  function sample(distance,position){
+    const at=(offset,out)=>route.getPointAt(((distance+offset+length)%length)/length,out);
+    at(0,position);
+    at(46,ahead);at(-46,behind);
+    const dx=ahead.x-behind.x,dz=ahead.z-behind.z;
+    pose.heading=Math.atan2(-dx,-dz);
+    const bend=dx*(position.z-behind.z)-dz*(position.x-behind.x);
+    pose.bank=T.MathUtils.clamp(-bend*.00055,-.52,.52);
+    at(8,ahead);at(-8,behind);
+    pose.pitch=Math.asin(ahead.sub(behind).normalize().y);
+    return pose;
+  }
+  return {length,sample};
 }

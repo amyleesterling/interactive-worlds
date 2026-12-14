@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>On the Wing · Other Lives</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="world.js?v=hands1"></script>
+  <link rel="stylesheet" href="style.css?v=skim1">
+  <script type="module" src="world.js?v=skim1"></script>
 </head>
 <body>
   <canvas id="sky" aria-label="Drag or use arrow keys to look around the Pacific sky" tabindex="0"></canvas>
@@ -30,7 +30,7 @@
         <button id="destination" title="Turn toward the waterfall"><svg id="bearing" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L19 20L12 16L5 20Z" fill="currentColor"/></svg><span>Falls</span></button>
         <button id="level" title="Level off at current altitude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12H22M8 7L12 3L16 7M8 17L12 21L16 17"/></svg><span id="altitude"></span> · Level</button>
       </div>
-      <p id="guide">Drag to steer · Swipe down to descend</p>
+      <p><span id="guide">Coastal tour · Drag to steer</span><button id="restart" hidden>Restart tour</button></p>
       <div class="controls">
         <button id="pause" aria-label="Pause flight" title="Pause flight" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="off" d="M8 5V19M16 5V19" stroke-width="4"/><path class="on" d="M7 4L20 12L7 20Z" fill="currentColor"/></svg></button>
         <button id="swoop" class="primary"><svg viewBox="0 0 24 24"><path d="M2 6Q8 26 21 6M14 6H21V13"/></svg>Swoop</button>

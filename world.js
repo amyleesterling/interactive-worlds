@@ -1,5 +1,6 @@
 import { createWingVR } from './wing-vr.js';
 import {createCoast} from './coast.js';
+import {elevation} from './island.js';
 import { createFlight } from './flight.js';
 import * as T from './vendor/three.module.min.js';
 import { tropicbird } from './bird.js';
@@ -75,7 +76,7 @@ const birds = Array.from({length:4},()=>{
   return bird;
 });
 
-const coast = createCoast(scene,map);
+const coast = createCoast(scene,map,birds[0]);
 const flight = createFlight(scene);
 let view = 'intro';
 let yaw = 0, pitch = 0;
@@ -88,7 +89,7 @@ const ray = new T.Raycaster();
 function center(){
   yaw = 0;
   pitch = 0;
-  flight.orient();
+  if(view==='flight') flight.orient();
 }
 
 function cancelGesture(){
@@ -263,7 +264,7 @@ function show(index, destination='intro'){
   const directions = {
     intro:'Drag or use arrow keys to look around the Pacific sky.',
     study:'Drag or use arrow keys to rotate the bird. Pinch or scroll to zoom.',
-    flight:'Drag left or right to turn. Swipe up or down to set a climb or descent. Select Level to level off. Tap the bird to study it.'
+    flight:'Follow the coastal tour or steer yourself. Drag left or right to turn. Swipe up or down to set a climb or descent. Select Level to level off. Tap the bird to study it.'
   };
   canvas.setAttribute('aria-label',directions[view]);
   narrate();
@@ -286,7 +287,8 @@ function exitVR(){
   rig.rotation.set(0,0,0);
   camera.position.set(0,0,0);
   rig.position.set(0,0,0);
-  center();
+  // Preserve the on-screen flight when the headset session ends.
+  if(view==='intro') center();
   resize();
   placeStudy();
 }
@@ -340,6 +342,7 @@ function inspectBird(lead,time){
   lead.userData.fly(time);
 }
 
+const vertical = new T.Vector3(0,1,0);
 function flyPast(time){
   // Flying companions follow a broad, shallow arc around the lead bird.
   for(let i=1;i<birds.length;i++){
@@ -347,8 +350,15 @@ function flyPast(time){
     const radius = 8+i*3;
     const bird = birds[i];
     bird.position.set(radius*Math.sin(angle),i*.88+.42*Math.sin(time+i),-radius*Math.cos(angle));
-    bird.position.add(camera.position);
-    bird.rotation.set(.23,-angle,0,'YXZ');
+    if (view==='flight') {
+      // Travel in formation in the bird's frame, including after a turn.
+      bird.position.applyAxisAngle(vertical,yaw).add(camera.position);
+      bird.position.y = Math.max(bird.position.y, elevation(bird.position.x,bird.position.z)+3);
+      bird.rotation.set(.08*Math.sin(angle),Math.PI/2+yaw+.1*Math.sin(angle),.07,'YZX');
+    } else {
+      bird.position.add(camera.position);
+      bird.rotation.set(.23,-angle,0,'YXZ');
+    }
     bird.userData.fly(time+i*1.7);
   }
 }

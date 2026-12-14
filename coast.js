@@ -48,7 +48,7 @@ function islandMaterial(panorama) {
         stone *= .74+.73*fine.g+.14*sin(point.y*2.1+fleck*2.);
         vec3 land = mix(stone,leaves,vegetation);
         vec3 projected = photoColor * (.53+fleck*.87+fine.g*.29);
-        float tint = front*mix(.28,.79,smoothstep(20.,245.,dist));
+        float tint = front*mix(.21,.79,smoothstep(20.,245.,dist))*smoothstep(1.,19.,point.y);
         land = mix(land,projected,tint);
         land *= .60 + light*.92 + .13*n.y;
         float wet = smoothstep(.0,.98,point.y);
@@ -180,14 +180,14 @@ function cascade(group,x,z,width,seconds){
   group.add(rocks);
 }
 
-export function createCoast(scene, panorama){
+export function createCoast(scene, panorama, lead){
   const group = new T.Group();
   const sky = openSky(panorama);
   const clock = {value:0};
   const geometry = buildIsland();
   const land = new T.Mesh(geometry,islandMaterial(panorama));
   group.add(land,sky);
-  const ocean = createOcean(group,shoreDistances());
+  const ocean = createOcean(group,shoreDistances(),lead);
   cascade(group,falls.x,-238,2.15,clock);
   cascade(group,205,-240,1.45,clock);
   scene.add(group);

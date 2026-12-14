@@ -117,7 +117,7 @@ export function createWingVR(rig,birds,narrate){
     const [title,copy] = ready ?
       [air.free?'Steer with your head':'On the Wing',air.free?
         'Face the direction you want to fly. Look up to climb or down to dive. Pinch again to pause.':
-        'Glide with the bird past the falls and over the ridge. Pinch again to pause and open field notes.'] :
+        'Dive to the surf, skim past the falls and climb over the island. Pinch again to pause and open field notes.'] :
       chapters[air.note];
     ink.fillStyle = '#04243bf2';
     ink.beginPath();
