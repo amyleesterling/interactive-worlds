@@ -15,16 +15,17 @@ function noise(x, z) {
   return lerp(lerp(hash(i,j), hash(i+1,j), u), lerp(hash(i,j+1), hash(i+1,j+1), u), v);
 }
 
-// Keep the turnout beneath the vehicle and animals almost level. A pair of
-// old wheel ruts follows the contour through the near field.
+// Local metres. The jeep follows the inside of this continuous loop. A
+// little drift in the wheel ruts loosens the curve without a join at 2π.
+const ring = 15;
 function path(x,z) {
-  return (z + .7*x + 1.2*sin(x*.27) + .12*sin(x*1.84)) * .768;
+  return hypot(x-ring,z)-ring + .11*sin(.45*z+.28*x)+.07*sin(1.28*z-.85*x);
 }
 export function ground(x,z) {
-  const d = hypot(x,z);
-  return .011*(noise(x*1.1, z*1.1)-.5)
-    + smoothstep(d, 10, 30)*((noise(x*.09, z*.09)-.45)*.39 + .15*(noise(x*.26,z*.26)-.5))
-    + smoothstep(d, 16, 56)*1.4*(noise(x*.033,z*.033)-.46);
+  const d = hypot(x-ring,z);
+  return .011*(noise(x*1.1,z*1.1)-.5)
+    + smoothstep(d,28,45)*((noise(x*.09,z*.09)-.45)*.39+.15*(noise(x*.26,z*.26)-.5))
+    + smoothstep(d,31,61)*1.4*(noise(x*.033,z*.033)-.46);
 }
 
 // Correlated density, moisture and length. A grass clump gets the same
@@ -43,7 +44,7 @@ function patch(x,z) {
 const lightShader = `
   uniform sampler2D canopy;
   float sunlight(vec2 p) {
-    return texture2D(canopy, p/128.+.5).r;
+    return texture2D(canopy, (p-vec2(${ring}.,0.))/128.+.5).r;
   }
   vec3 aerial(vec3 c, float d) {
     float haze = 1.-exp(-d*d*.000081);
@@ -64,17 +65,16 @@ function terrain(group, canopy, shadows) {
   soil.wrapS = soil.wrapT = T.RepeatWrapping;
   soil.anisotropy = 4;
   soil.colorSpace = T.SRGBColorSpace;
-  // Denser sampling near the viewer keeps track boundaries and small
-  // animal contact shadows aligned with the world-space ground function.
+  // Enough terrain on either side to see the full horizon at every bend.
   const coord = k => {
     const t = k/48-1;
-    return t*(12+88*t*t);
+    return t*(30+82*t*t*t*t);
   };
   const mesh = new T.PlaneGeometry(1,1,96,96);
   const pos = mesh.attributes.position;
   for(let j=0; j<=96; j++) {
     for(let i=0; i<=96; i++) {
-      const x=coord(i), z=coord(j), k=i+j*97;
+      const x=ring+coord(i), z=coord(j), k=i+j*97;
       pos.setXYZ(k, x,ground(x,z),z);
       mesh.attributes.uv.setXY(k, ...patch(x,z));
     }
@@ -84,46 +84,52 @@ function terrain(group, canopy, shadows) {
     uniforms:{soil:soilMap, canopy, shadows:{value:shadows}},
     transparent:true, depthWrite:true,
     vertexShader:`
-      varying vec3 p;
+      varying vec3 p, ray;
       varying vec2 habitat;
       varying float slope;
       void main(){
         p = position;
         habitat = uv;
         slope = dot(normal,normalize(vec3(-12.,8.,-6.)));
-        gl_Position = projectionMatrix * viewMatrix * vec4(position,1.);
+        vec4 view = modelViewMatrix * vec4(p,1.);
+        ray = view.xyz;
+        gl_Position = projectionMatrix * view;
       }`,
     fragmentShader:`
       ${lightShader}
-      varying vec3 p;
+      varying vec3 p, ray;
       varying vec2 habitat;
       varying float slope;
       uniform sampler2D soil, shadows;
       void main() {
         vec2 q = p.xz;
-        float d = length(cameraPosition - p);
+        float d = length(ray);
         mat2 twist = mat2(.8,.6,-.6,.8);
         vec3 close = texture2D(soil,q/4.8).rgb;
         vec3 broad = texture2D(soil,twist*q/13.7).rgb;
         vec3 micro = texture2D(soil,q/1.44).rgb;
         vec3 detail = mix(close,broad,.28)+.28*(micro-.2);
         float rough = clamp(dot(detail,vec3(.66,.8,.32)),.0,1.);
-        float track = abs((q.y+.7*q.x+1.2*sin(q.x*.27)+.12*sin(q.x*1.84))*.768);
-        float rut = abs(track-.78);
-        float wheel = (1.-smoothstep(.075,.22,rut+(.5-rough)*.14))*(1.-smoothstep(14.,32.,d));
-        float path = 1.-smoothstep(.85,1.69,track+(.5-rough)*.42);
-        vec3 dust = vec3(.53,.244,.104)*(.42+.68*rough+.31*micro.r);
+        vec2 radial = q - vec2(${ring}.,0.);
+        float track = abs(length(radial)-${ring}.+.11*sin(.45*q.y+.28*q.x)+.07*sin(1.28*q.y-.85*q.x));
+        float rut = abs(track-.78)+(.5-rough)*.11;
+        float wheel = 1.-smoothstep(.09,.32,rut);
+        float lip = smoothstep(.20,.32,rut)*(1.-smoothstep(.32,.46,rut));
+        float path = 1.-smoothstep(.94,2.22,track+(.5-rough)*.69);
+        vec3 dust = vec3(.55,.251,.103)*(.44+.68*rough+.31*micro.r);
         vec3 straw = mix(vec3(.64,.39,.114),vec3(.192,.187,.035),habitat.y);
         vec3 field = mix(detail * vec3(.90,.89,.75), straw*(.34+rough), .22+habitat.x*.57);
-        vec3 land = mix(field,dust,.21*path+.65*wheel);
+        vec3 land = mix(field,dust,path*.53+.44*wheel);
+        land *= 1.+.39*wheel-.085*lip;
         land *= .78+.43*slope;
-        land *= sunlight(q)*(.27+.73*texture2D(shadows,q/40.+.5).r);
+        land *= sunlight(q)*(.27+.73*texture2D(shadows,radial/72.+.5).r);
         float far = smoothstep(23.,59.,d);
         land = mix(land,vec3(.49,.26,.08)*(.74+.44*broad.r+.17*habitat.x),far);
         gl_FragColor = vec4(aerial(land,d),1.-smoothstep(46.,85.,d));
         #include <colorspace_fragment>
       }`
   }));
+  surface.name='Rutted savanna track';
   surface.renderOrder=-20;
   group.add(surface);
 }
@@ -181,7 +187,8 @@ function shadowField() {
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='white';
   ctx.fillRect(0,0,1536,1536);
-  ctx.setTransform(38.4,0,0,-38.4,768,768);
+  const scale=canvas.width/72;
+  ctx.setTransform(scale,0,0,-scale,768-ring*scale,768);
   const stamp=document.createElement('canvas');
   stamp.width=stamp.height=64;
   const c=stamp.getContext('2d');
@@ -193,7 +200,7 @@ function shadowField() {
   return {
     stamp(x,z,h) {
       const size=1.68*h;
-      if(abs(x)>18 || abs(z)>18) return;
+      if(abs(x-ring)>34 || abs(z)>34) return;
       ctx.drawImage(stamp,x-size*.32,z-size*.44,size,size*.96);
       ctx.globalAlpha=.40;
       ctx.drawImage(stamp,x+size*.12,z-size*.11,size,size*.76);
@@ -246,35 +253,38 @@ function grass(group,canopy,shadows,seconds) {
     for(let i=0;i<count;i++) {
       const angle=rand()*2*PI;
       const radius=Math.sqrt(lerp(near*near,far*far,rand()));
-      const x=radius*sin(angle), z=-radius*cos(angle);
+      const x=ring+radius*sin(angle), z=-radius*cos(angle);
       const [density,green]=patch(x,z);
-      const wheel=abs(abs(path(x,z))-.78);
-      const track=lerp(smoothstep(wheel,.1,.53),1,smoothstep(radius,14,25));
+      const offset=abs(path(x,z));
+      const wheel=abs(offset-.78);
+      const track=smoothstep(wheel,.25,.52)*(.10+.90*smoothstep(offset,.97,2.14));
       const cover=(.23+.77*density)*track;
       if(rand()>cover) continue;
-      const patchHeight=.135+.26*density;
-      const h=patchHeight*(.52+rand()*.89)*(.57+.43*track)*(1+.52*smoothstep(radius,8,25));
+      const patchHeight=.15+.27*density;
+      const h=patchHeight*(.52+rand()*.89)*(.57+.43*track)*(1+.52*smoothstep(offset,6,21));
       const dry=unit(.93-green*.82+(rand()-.6)*.4);
       const shade=.72+rand()*.5;
-      const theta=angle+(rand()-.5)*2.25;
+      // Crossing tufts retain their silhouettes from both sides of the loop.
+      const theta=angle+(rand()-.5)*PI;
       tuft(x,z,h,dry,shade,theta);
-      if(rand()<.42) tuft(x,z,h*.84,dry,shade*.89,theta+1.4);
-      if(radius<7.3){
-        for(let k=0;k<2;k++) {
-          stalk(x+.13*(rand()-.5),z+.13*(rand()-.5),h*(.33+.69*rand()),dry,shade*(.58+.57*rand()));
-        }
+      if(rand()<.44) tuft(x,z,h*.84,dry,shade*.89,theta+1.4);
+      // Lone blades in the verge break up the edges of the grass cards.
+      if(offset<5.6 && i%2===0) {
+        stalk(x+.13*(rand()-.5),z+.13*(rand()-.5),h*(.33+.69*rand()),dry,shade*(.58+.57*rand()));
       }
       shadows.stamp(x,z,h*.86);
     }
   }
-  scatter(7060,.55,8.4);
-  scatter(9500,8.4,16);
-  scatter(11800,16,38);
+  // Weight the detail budget by distance from the full travel corridor.
+  scatter(20000,ring-5.6,ring+5.6);
+  scatter(1750,0,ring-5.6);
+  scatter(6200,ring+5.6,28);
+  scatter(8500,28,48);
   // Exposed stones along dry patches. Fold the small mounds into the
   // same buffers as the grass, with no extra draw per stone.
   for(let i=0;i<190;i++) {
-    const theta=rand()*2*PI, r=2.1+rand()*9;
-    const x=sin(theta)*r, z=cos(theta)*r;
+    const theta=rand()*2*PI, r=ring+(rand()-.5)*11;
+    const x=ring+sin(theta)*r, z=cos(theta)*r;
     if(rand()<patch(x,z)[0]*.89) continue;
     const size=.016+.075*rand()**2;
     for(let j=0;j<3;j++){
@@ -311,7 +321,7 @@ function grass(group,canopy,shadows,seconds) {
       attribute vec4 plant;
       varying vec2 coords;
       varying vec4 grass;
-      varying vec3 p;
+      varying vec3 p, ray;
       void main(){
         p=position;
         coords=uv;
@@ -319,18 +329,22 @@ function grass(group,canopy,shadows,seconds) {
         float longWave = sin(dot(position.xz,vec2(1.8,1.14))-seconds*1.9);
         float gust = sin(dot(position.xz,vec2(3.7,-2.2))-seconds*3.1);
         p.xz += vec2(1.,.48)*plant.z*(.09+.073*longWave+.048*gust);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        // Keep lighting and shadow coordinates attached to the landscape.
+        // Transform the eye vector back to local space (rigid yaw only).
+        vec4 view = modelViewMatrix*vec4(p,1.);
+        ray = view.xyz*mat3(modelViewMatrix);
+        gl_Position = projectionMatrix*view;
       }`,
     fragmentShader:`
       ${lightShader}
       uniform sampler2D atlas;
       varying vec2 coords;
       varying vec4 grass;
-      varying vec3 p;
+      varying vec3 p, ray;
       void main(){
         vec4 mask=texture2D(atlas,coords);
         if(coords.x<0.) mask=vec4(.75,.5,0.,1.);
-        float d=length(cameraPosition-p);
+        float d=length(ray);
         if(mask.a < mix(.25,.34,smoothstep(8.,35.,d))) discard;
         if(coords.x>0. && grass.w<.22 && mask.r<.79-grass.w*2.1) discard;
         float dry=clamp(grass.x+(mask.g-.5)*.57,0.,1.);
@@ -338,7 +352,7 @@ function grass(group,canopy,shadows,seconds) {
         vec3 stalk=mix(vec3(.156,.161,.024),vec3(.52,.26,.059),dry);
         vec3 headlight=mix(vec3(.41,.39,.057),vec3(.93,.61,.21),dry);
         vec3 wheat=mix(stalk,headlight,tip*.36+mask.b*.35);
-        float backlit=max(0.,dot(normalize(p-cameraPosition),normalize(vec3(-12.,8.,-6.))));
+        float backlit=max(0.,dot(normalize(ray),normalize(vec3(-12.,8.,-6.))));
         float warm=backlit*backlit*tip;
         vec3 color=wheat*(.20+1.02*tip)*(.35+.82*mask.r)*grass.y;
         color*=1.+vec3(.60,.40,.13)*warm;
@@ -349,7 +363,9 @@ function grass(group,canopy,shadows,seconds) {
         #include <colorspace_fragment>
       }`
   });
-  group.add(new T.Mesh(geometry,material));
+  const clumps=new T.Mesh(geometry,material);
+  clumps.name='Roadside grass and stones';
+  group.add(clumps);
 }
 
 export function createGround(group) {

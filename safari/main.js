@@ -5,8 +5,12 @@ import {roster} from './roster.js';
 import {species} from './species.js';
 import {headset} from './xr.js';
 
+import {createDrive} from './drive.js';
+import {createControls} from './controls.js';
+import {fieldGuide} from './guide.js';
+
 const $=id=>document.getElementById(id);
-const {clamp,smoothstep,damp}=T.MathUtils;
+const {clamp}=T.MathUtils;
 const canvas=$('scene'), scene=new T.Scene(), camera=new T.PerspectiveCamera(49,1,.03,850);
 const seat=new T.Group();
 seat.position.y=eye;
@@ -31,11 +35,21 @@ const studioVR=new T.Color(0x143236), light=new T.CanvasTexture(studyBackground)
 light.colorSpace=T.SRGBColorSpace;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 let current=null, position=0, requested=0, busy=0, exploring=false, focused=false, frozen=motion.matches;
-let group, t=0, age=0, last=0, azimuth=0, tilt=0, zoom=1, auto=true, audio=false;
-let spin=-1.22, roll=.08, progress=0, routeAngle=-1.45;
+let group, t=0, last=0, azimuth=0, tilt=0, zoom=1, auto=true, audio=false;
+let spin=-1.22, roll=.08;
+let pending=null, manual=false, menu=false, gripping=false, lockThrottle=false, loading=false;
+let stats={};
+const controls=createControls(seat);
+const road=createDrive(park.landscape);
+const notebook=fieldGuide(select);
 let backdrop=scene.background;
 const guide=$('book');
-const xr=headset(renderer,scene,seat,camera,change,study,()=>toggleSound(),resize);
+const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
+  select, togglePause:pause, isPaused:()=>frozen, isDrivingGesture:()=>gripping,
+  onMenu(open){menu=open;releaseInputs();},
+  getTrip:()=>({driving:road.driving,manual,speed:stats.speed||0,distance:stats.distance||0,
+    label:pending?species[pending.id].name:''})
+});
 const count=n=>String(n).padStart(2,'0');
 function resize(){
   if(renderer.xr.isPresenting)return;
@@ -89,19 +103,34 @@ $('fullscreen').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
   catch{$('status').textContent='Open the full page for fullscreen mode.';}
 };
-function pause(){
-  frozen=!frozen;
-  $('pause').setAttribute('aria-pressed',frozen);
-  $('pause').title=frozen?'Resume':'Pause';
+function setPause(value){
+  frozen=value;
+  if(value && manual)releaseInputs();
+  $('pause').setAttribute('aria-pressed',value);
+  $('pause').title=value?'Resume':'Pause';
   $('pause').setAttribute('aria-label',$('pause').title);
+  $('brake').textContent=value?'Resume':'Pause';
 }
-$('pause').onclick=pause;
-if(frozen){frozen=false;pause();}
+function pause(){setPause(!frozen);}
+$('brake').onclick=$('pause').onclick=pause;
+setPause(frozen);
+function fit(vr){
+  return {portrait:!vr&&camera.aspect<1,home:!exploring&&!vr,vr,
+    viewingWidth:vr?1.17:Math.tan(camera.fov*Math.PI/360)*zoom*camera.aspect};
+}
 function refresh(){
+  const trip=road.driving || manual;
   $('intro').hidden=exploring;
-  $('visit').hidden=!exploring;
+  $('visit').hidden=!exploring||trip;
   $('hint').hidden=exploring;
+  $('journey').hidden=!trip;
+  $('journey').dataset.manual=String(manual);
+  $('tripTag').textContent=manual?'At the wheel':'On the trail';
+  const goal=pending?.id || roster[(position+1)%roster.length];
+  $('target').textContent=species[goal].name;
   $('inspect').querySelector('span').textContent=focused?'Jeep view':'Close-up';
+  $('inspect').setAttribute('aria-label',focused?'Jeep view':'Close-up');
+  $('manual').hidden=focused;
   if(!current)return;
   const item=species[current.id];
   const label=focused?(current.height<.5?'Magnified':'Close-up'):'Field note';
@@ -112,15 +141,12 @@ function refresh(){
   $('credit').href=item.source;
   $('credit').title='Read the source for this observation';
   xr.card(item,position,focused,audio);
-  [...$('grid').children].forEach((b,i)=>b.setAttribute('aria-current',i===position));
 }
 function study(){
-  if(!current)return;
+  if(!current||road.driving)return;
+  manual=false;
   exploring=true;
   focused=!focused;
-  if(!focused && current.height<.48){
-    select(0);return;
-  }
   center();refresh();
 }
 $('inspect').onclick=study;
@@ -128,54 +154,130 @@ $('find').onclick=center;
 $('prev').onclick=()=>change(-1);
 $('next').onclick=()=>change(1);
 $('begin').onclick=()=>{
-  exploring=true;center();refresh();speak();
+  exploring=true;setPause(false);center();refresh();speak();
 };
-function change(delta){select(requested+delta);}
-async function select(n,landing=false){
-  const turn=++busy;
-  requested=(n%roster.length+roster.length)%roster.length;
-  const id=roster[requested];
+function change(delta){
+  if(delta===1 && road.manual){autoDrive();return;}
+  select(requested+delta);
+}
+function arrived(model){
+  pending=null;
+  current=model;
+  position=roster.indexOf(model.id);
+  if(!loading)requested=position;
+  focused=model.height<.48;
+  manual=false;
+  notebook.mark(position);
+  center();
+  refresh();
+  if(exploring)speak();
+  if(!group)group=populate(park.landscape);
+}
+async function select(n,landing=false,driveByHand=false){
+  const i=(n%roster.length+roster.length)%roster.length;
   if(!landing)exploring=true;
-  if(guide.open)guide.close();
-  $('status').textContent='Finding '+species[id].name.toLowerCase()+'…';
-  try{
-    if(id!==current?.id){
-      const model=await animal(id);
-      if(turn!==busy){model.dispose();return;}
-      current?.dispose();
-      current=model;scene.add(model.parent);
-    }
-    position=requested;
-    age=0;progress=0;routeAngle=-1.45;
+  notebook.close();
+  if(!driveByHand && !landing)setPause(false);
+  if(!loading&&i===position&&current&&!road.driving){
     focused=current.height<.48;
-    center();refresh();
-    if(exploring)speak();
-    $('status').textContent='';
-    if(!group)group=populate(park.field);
+    manual=false;
+    center();refresh();return;
+  }
+  if(pending && i===roster.indexOf(pending.id) && !loading){
+    if(!driveByHand)autoDrive();
+    return;
+  }
+  const turn=++busy;
+  loading=true;
+  requested=i;
+  const id=roster[i];
+  const status=$('status');
+  status.style.pointerEvents='none';
+  status.textContent='Finding '+species[id].name.toLowerCase()+'…';
+  try{
+    const model=await animal(id);
+    if(turn!==busy){model.dispose();return;}
+    loading=false;
+    status.textContent='';
+    manual=driveByHand;
+    focused=false;
+    center();
+    if(!current||landing){
+      road.start(current,model,{...fit(renderer.xr.isPresenting),instant:true});
+      arrived(model);
+    }else{
+      window.speechSynthesis?.cancel();
+      if(road.driving)road.retarget(model);
+      else road.start(current,model,{...fit(renderer.xr.isPresenting),manual});
+      pending=model;
+      refresh();
+    }
   }catch(err){
     if(turn!==busy)return;
     console.error(err);
-    $('status').textContent='Could not load '+species[id].name+'. Choose another animal or tap to retry.';
-    $('status').style.pointerEvents='auto';
-    $('status').onclick=()=>select(requested);
+    requested=pending?roster.indexOf(pending.id):position;
+    loading=false;
+    status.textContent='Could not load '+species[id].name+'. Choose another animal or tap to retry.';
+    status.style.pointerEvents='auto';
+    status.onclick=()=>select(i);
   }
 }
-roster.forEach((id,i)=>{
-  const b=document.createElement('button');
-  const icon=document.createElement('i');
-  icon.setAttribute('aria-hidden','true');
-  icon.style.backgroundPosition=(i%7)/6*100+'% '+Math.floor(i/7)/4*100+'%';
-  b.append(icon,species[id].name);b.dataset.id=id;
-  b.onclick=()=>select(i);
-  $('grid').append(b);
+
+function takeWheel(){
+  if(!current||focused||loading)return;
+  setPause(false);
+  manual=exploring=true;
+  if(road.driving)road.takeOver();
+  center();refresh();
+}
+function autoDrive(){
+  releaseInputs();
+  manual=false;setPause(false);center();
+  if(road.driving){road.resume();refresh();}
+  else select(position+1);
+}
+$('manual').onclick=$('takeWheel').onclick=takeWheel;
+$('finishDrive').onclick=autoDrive;
+const held=new Set();
+const keys={w:'gas',a:'turnLeft',d:'turnRight'};
+const arrows={ArrowUp:'gas',ArrowLeft:'turnLeft',ArrowRight:'turnRight'};
+function heldButton(id,active){
+  if(id==='gas' && active && manual && frozen)setPause(false);
+  if(active)held.add(id);else held.delete(id);
+  $(id).classList.toggle('held',active);
+}
+function releaseInputs(){
+  for(const id of held)heldButton(id,false);
+}
+for(const id of ['gas','turnLeft','turnRight']){
+  const b=$(id);
+  b.onpointerdown=e=>{
+    if(e.button!==0)return;
+    b.setPointerCapture(e.pointerId);
+    heldButton(id,true);
+  };
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>heldButton(id,false);
+  b.oncontextmenu=e=>e.preventDefault();
+}
+addEventListener('keyup',e=>{
+  const id=keys[e.key.toLowerCase()]||arrows[e.key];
+  if(id)heldButton(id,false);
 });
-$('guide').onclick=()=>{
-  if(window.speechSynthesis)speechSynthesis.cancel();
-  guide.showModal();
-  $('grid').children[position].scrollIntoView({block:'center',behavior:'instant'});
-};
-$('close').onclick=()=>guide.close();
-guide.onclick=e=>{if(e.target===guide && !guide.matches(':hover'))guide.close();};
+addEventListener('blur',releaseInputs);
+$('guide').addEventListener('click',releaseInputs);
+renderer.xr.addEventListener('sessionstart',()=>{
+  exploring=true;
+  if(!road.driving)setPause(false);
+  releaseInputs();
+  center();refresh();
+});
+renderer.xr.addEventListener('sessionend',()=>{
+  menu=gripping=lockThrottle=false;
+  releaseInputs();
+  if(road.driving)setPause(true);
+  if(road.manual){road.resume();manual=false;}
+  center();refresh();
+});
 
 const hit=new T.Raycaster(), pointers=new Map();
 let gesture;
@@ -205,7 +307,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
 canvas.onpointerup=e=>{
-  if(gesture?.moved||!current)return;
+  if(gesture?.moved||!current||road.driving||manual)return;
   if(focused){zoom=zoom>1.1?1:1.65;return;}
   hit.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-2*e.clientY/innerHeight),camera);
   const targets=[current,...(group?.others??[])];
@@ -216,12 +318,22 @@ canvas.onpointerup=e=>{
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001));};
 addEventListener('keydown',e=>{
   if(guide.open||renderer.xr.isPresenting)return;
-  if(e.key==='ArrowRight')change(1);
+  if(e.repeat && arrows[e.key]){e.preventDefault();return;}
+  const id=keys[e.key.toLowerCase()]||(manual&&arrows[e.key]);
+  if(id && !focused && !e.altKey && !e.ctrlKey && !e.metaKey){
+    if(e.repeat){e.preventDefault();return;}
+    if(!manual)takeWheel();
+    if(manual)heldButton(id,true);
+  }else if(e.key==='Escape' && manual){
+    releaseInputs();
+    if(road.driving){setPause(true);road.resume();}
+    manual=false;center();refresh();
+  }else if(e.key==='ArrowRight')change(1);
   else if(e.key==='ArrowLeft')change(-1);
   else if(e.key==='ArrowUp')scale(1.1);
   else if(e.key==='ArrowDown')scale(1/1.1);
   else if(e.key==='Home')center();
-  else if(e.key==='Escape'){if(focused)study();else{exploring=false;select(0,true);}}
+  else if(e.key==='Escape'){if(focused)study();else if(road.driving)pause();else{exploring=false;select(0,true);}}
   else if(e.key.toLowerCase()==='g')$('guide').click();
   else if(e.key.toLowerCase()==='c')study();
   else if(e.code==='Space'&&e.target.tagName!=='BUTTON')pause();
@@ -231,12 +343,19 @@ addEventListener('keydown',e=>{
 const initial=roster.indexOf(location.hash.slice(1));
 select(Math.max(0,initial),initial<0);
 
-function encounter(dt,vr){
+function dashboard(){
+  const speed=Math.round((stats.speed||0)*3.6);
+  const remaining=road.driving?Math.ceil(stats.distance||0):16;
+  const text=speed+' km/h · '+remaining+' m';
+  if($('odometer').textContent!==text)$('odometer').textContent=text;
+  $('routeMeter').value=road.driving?stats.progress||0:0;
+}
+function encounter(dt,vr,axes){
   const {parent,display,pool,extent,height,rig}=current;
-  const span=Math.max(extent.z,extent.x,height);
-  display.position.set(0,0,0);display.rotation.set(0,0,0);parent.scale.setScalar(1);
-  pool.visible=!focused;
   if(focused){
+    if(parent.parent!==scene)scene.add(parent);
+    pool.visible=false;
+    const span=Math.max(extent.z,extent.x,height);
     const room=vr?1.45:2*2.25*Math.tan(camera.fov*Math.PI/360);
     const narrow=!vr && camera.aspect<1;
     const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*.75/span)*zoom;
@@ -247,58 +366,57 @@ function encounter(dt,vr){
     rig.update(t,0);
     return;
   }
-  age+=dt;
-  const walk=rig.stride>0;
-  const portrait=!vr&&camera.aspect<1;
-  const viewingWidth=vr?1.17:Math.tan(camera.fov*Math.PI/360)*zoom*camera.aspect;
-  const range=Math.max(4.4,height*2.52,extent.z/(viewingWidth*(portrait?1.07:1.28)));
-  const speed=rig.stride*height/rig.period;
-  // Cross the frame, slow into a rest, then turn on a short arc. The
-  // travelled distance matches the length of a planted-foot cycle.
-  const limit=Math.min(1.9,(portrait?.175:.29)*range*viewingWidth);
-  const crossTime=2*limit/Math.max(speed,.01);
-  let weight=0;
-  if(walk){
-    const half=crossTime+6.8;
-    const beat=(age+crossTime*.5)%(half*2);
-    const u=beat%half;
-    const sign=beat<half?1:-1;
-    const ramp=Math.min(.48,crossTime*.2);
-    const travel=Math.min(crossTime+ramp,u);
-    weight=smoothstep(travel,0,ramp)*(1-smoothstep(travel,crossTime,crossTime+ramp));
-    const ease=x=>x*x*x*(1-.5*x);
-    const distance=travel<ramp?ramp*ease(travel/ramp):
-      travel<crossTime?travel-ramp*.5:crossTime-ramp*ease((crossTime+ramp-travel)/ramp);
-    progress=sign*(limit-distance*speed);
-    const turn=smoothstep(u,half-2.6,half-.2);
-    routeAngle=-sign*1.46*(1-2*turn);
-    weight+=Math.sin(turn*Math.PI)*.45;
+  if(axes.throttle<.035)lockThrottle=false;
+  if(axes.throttle>.055&&!lockThrottle&&!loading&&!frozen&&!menu){
+    if(!road.driving)select(position+1,false,true);
+    else if(!manual)takeWheel();
   }
-  const home=!exploring&&!vr;
-  const offset=home&&!portrait?range*viewingWidth*.33:0;
-  const x=offset+progress;
-  current.stand(x,-range-.11*progress,walk?routeAngle:-1.13);
-  rig.update(t,weight);
-  if(!vr&&auto){
-    azimuth=0;
-    const pitch=Math.atan2(height*.5-eye,range);
-    tilt=clamp(pitch+(portrait?-.119:(home?.085:.01)),-.5,.26);
+  stats=road.update(dt,t,current,{...fit(vr),...axes});
+  if(stats.arrived){
+    lockThrottle=true;
+    releaseInputs();
+    arrived(pending);
+    if(focused){encounter(0,vr,axes);return;}
+  }
+  if(!vr){
+    if(auto){
+      const pullIn=manual?(road.driving?T.MathUtils.smoothstep(stats.progress,.65,1):0):1;
+      azimuth=T.MathUtils.lerp(-.08,stats.yaw,pullIn);
+      tilt=T.MathUtils.lerp(-.28,stats.pitch,pullIn);
+    }
+    if(manual||road.driving)dashboard();
   }
 }
 let inView=true;
 new IntersectionObserver(([entry])=>inView=entry.isIntersecting).observe(canvas);
-renderer.setAnimationLoop(now=>{
+renderer.setAnimationLoop((now,frame)=>{
   const vr=renderer.xr.isPresenting;
   if(!vr&&(!inView||document.hidden))return;
-  const dt=frozen||guide.open?0:clamp((now-last)*.001,0,.0625);
-  last=now;t+=dt;
+  const delta=clamp((now-last)*.001,0,.0625);
+  last=now;
+  let axes={steering:0,throttle:0};
+  controls.show(!focused&&(vr||manual));
+  if(vr){
+    const session=renderer.xr.getSession();
+    const active=session?.visibilityState==='visible';
+    axes=controls.update(frame,renderer.xr.getReferenceSpace(),!!current&&active&&!menu&&!focused&&!frozen,delta);
+    gripping=axes.active;
+    xr.update(frame);
+    if(!active&&road.driving)setPause(true);
+  }else if(manual){
+    axes.steering=Number(held.has('turnRight'))-Number(held.has('turnLeft'));
+    axes.throttle=Number(held.has('gas'));
+    controls.pose(axes.steering,axes.throttle);
+  }
+  const dt=frozen||guide.open||menu?0:delta;
+  t+=dt;
+  if(current)encounter(dt,vr,axes);
   park.field.visible=!focused;
   scene.background=focused?(vr?studioVR:light):backdrop;
   if(!focused){park.update(t);group?.update(t);}
-  if(current)encounter(dt,vr);
   if(!vr){
     camera.position.set(0,0,0);
     camera.rotation.set(focused?0:tilt,focused?0:azimuth,0,'YXZ');
-  }else xr.update();
+  }
   renderer.render(scene,camera);
 });

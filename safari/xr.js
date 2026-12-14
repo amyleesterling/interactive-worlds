@@ -1,97 +1,321 @@
 import * as T from '../vendor/three.module.min.js';
+import {wingInput} from '../wing-input.js';
+import {roster} from './roster.js';
+import {species} from './species.js';
 
-// An anchored dashboard stays below the horizon. The headset supplies all
-// camera motion. WebXR select is shared by trigger and system hand pinch.
-export function headset(renderer,scene,seat,camera,change,study,toggleSound,resize){
-  const enter=document.getElementById('vr');
-  const status=document.getElementById('status');
-  const paper=document.createElement('canvas');
-  paper.width=1400;paper.height=440;
-  const c=paper.getContext('2d');
-  const map=new T.CanvasTexture(paper);
-  map.colorSpace=T.SRGBColorSpace;
-  const panel=new T.Mesh(new T.PlaneGeometry(1.55,.487),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false}));
-  panel.position.set(0,-.74,-1.54);
-  panel.rotation.x=-.39;
-  panel.renderOrder=25;
-  panel.visible=false;
-  seat.add(panel);
-  const reticle=new T.Mesh(new T.CircleGeometry(.014,24),new T.MeshBasicMaterial({color:0x8dffd8,depthTest:false,depthWrite:false,transparent:true}));
-  reticle.renderOrder=26;
-  reticle.visible=false;
-  panel.add(reticle);
-  const ray=new T.Raycaster();
-  const actions=[()=>change(-1),study,toggleSound,()=>change(1)];
-  let buttons=[], over=-1, text=null;
-  function card(item,n,close,sound){
-    text=[item,n,close,sound];
-    buttons=['‹ Previous',close?'Jeep view':'Close-up',sound?'Mute':'Listen','Next ›'];
-    c.clearRect(0,0,paper.width,paper.height);
-    c.fillStyle='rgba(7,34,36,.95)';
-    c.beginPath();c.roundRect(0,0,1400,440,45);c.fill();
-    c.fillStyle='#b4f4df';c.font='32px sans-serif';c.textAlign='left';
-    c.fillText((n+1)+' / 35   ·   '+(close?'STUDY VIEW':'FIRST LIGHT'),50,57);
-    c.fillStyle='#fff';c.font='54px Georgia';c.fillText(item.name,50,127);
-    c.font='36px sans-serif';
-    let string='',y=185;
-    for(const word of item.note.split(' ')){
-      if(c.measureText(string+word).width>1290){c.fillText(string,50,y);y+=45;string='';}
-      string+=word+' ';
+const perPage=7, pages=Math.ceil(roster.length/perPage);
+const mint='#baf7e7', white='#fcfffa', ink='#082d2d', gold='#ffe4a4';
+const count=n=>String(n).padStart(2,'0');
+const overlay={transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false};
+
+// Keep all positions and input poses in the seat's local XR reference space.
+// Only the active sheet is drawn. The slim strip clears the steering wheel.
+export function headset(renderer,scene,seat,camera,change,study,toggleSound,resize,options={}){
+  const enter=document.getElementById('vr'), status=document.getElementById('status');
+  const mount=new T.Group();
+  mount.name='Safari field guide';
+  mount.visible=false;
+  seat.add(mount);
+  const sheets={};
+  function sheet(id,width,height,meters,x,y,z){
+    const canvas=document.createElement('canvas');
+    canvas.width=width; canvas.height=height;
+    const ctx=canvas.getContext('2d');
+    const map=new T.CanvasTexture(canvas);
+    map.colorSpace=T.SRGBColorSpace;
+    const scale=meters/width;
+    const plane=new T.Mesh(new T.PlaneGeometry(meters,height*scale),new T.MeshBasicMaterial({map,...overlay}));
+    plane.name=id;
+    plane.visible=false;
+    plane.renderOrder=30;
+    mount.add(plane);
+    sheets[id]={id,width,height,ctx,map,scale,plane,x,y,z};
+  }
+  function marker(radius,color,order){
+    const dot=new T.Mesh(new T.CircleGeometry(radius,24),new T.MeshBasicMaterial({color,...overlay}));
+    dot.renderOrder=order;
+    dot.visible=false;
+    mount.add(dot);
+    return dot;
+  }
+  const head=marker(.009,white,34);
+  const wands=[marker(.011,gold,33),marker(.011,gold,33)];
+  const ring=new T.Mesh(new T.RingGeometry(.022,.029,72,1,Math.PI/2),
+    new T.MeshBasicMaterial({color:mint,...overlay}));
+  ring.renderOrder=32;
+  mount.add(ring);
+  const tips=['left','right'].map(()=>{
+    const pair=[0,1].map(()=>new T.Mesh(new T.SphereGeometry(.006,12,8),
+      new T.MeshBasicMaterial({color:mint,transparent:true,depthWrite:false})));
+    for(const dot of pair){dot.visible=false;seat.add(dot);}
+    return pair;
+  });
+  function hideTips(){
+    for(const pair of tips)for(const dot of pair)dot.visible=false;
+  }
+  function drawTips(side,thumb,index,pinching){
+    if(view.id==='dash' && !close)return; // Wheel and throttle already draw the hands.
+    const [a,b]=tips[side==='left'?0:1];
+    a.position.copy(thumb); b.position.copy(index);
+    for(const dot of [a,b]){
+      dot.visible=true;
+      dot.material.color.set(pinching?gold:mint);
     }
-    c.fillText(string,50,y);
-    c.font='bold 34px sans-serif';c.textAlign='center';
-    buttons.forEach((label,i)=>{
-      c.fillStyle=over===i?'#b3f6db':'#214844';
-      c.beginPath();c.roundRect(i*340+32,310,316,94,47);c.fill();
-      c.fillStyle=over===i?'#092b2d':'white';
-      c.fillText(label,i*340+190,368);
-    });
+  }
+  const atlas=new Image();
+  let session,input,view,buttons=[],highlight=null,page=0,returnTo='dash';
+  let item=species[roster[0]],number=0,close=false,sound=false;
+  let controllerPick=null,blockedUntil=0,tripLabel='',manualDrive=false,stopped=false,loadMessage='';
+  const inverse=new T.Matrix4();
+  const origin=new T.Vector3(), direction=new T.Vector3(), rotation=new T.Quaternion();
+  const driving=()=>!!options.isDrivingGesture?.();
+  const paused=()=>!!options.isPaused?.();
+  const blocked=()=>driving() || performance.now()<blockedUntil;
+  atlas.onload=()=>paint();
+  atlas.src=new URL('./assets/guide.webp',import.meta.url).href;
+
+  function plate(x,y,w,h,r,color){
+    const c=view.ctx;
+    c.beginPath();c.roundRect(x,y,w,h,r);
+    c.fillStyle=color;c.fill();
+  }
+  function label(text,x,y,font,color,maxWidth,align='left'){
+    const c=view.ctx;
+    c.font=font;c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
+    c.fillText(text,x,y,maxWidth);
+  }
+  function photo(index,x,y,size){
+    const c=view.ctx;
+    if(!atlas.naturalWidth){
+      label(count(index+1),x+size/2,y+size/2,'bold 44px sans-serif',white,size,'center');
+      return;
+    }
+    const w=atlas.naturalWidth/7,h=atlas.naturalHeight/5;
+    c.drawImage(atlas,(index%7)*w,Math.floor(index/7)*h,w,h,x,y,size,size);
+  }
+  function button(key,title,x,y,w,h,primary=false){
+    const lit=highlight===key;
+    buttons.push({key,x,y,w,h});
+    plate(x,y,w,h,h/2,lit?gold:primary?mint:'#28504e');
+    label(title,x+w/2,y+h/2+1,'bold 34px sans-serif',lit||primary?ink:white,w-30,'center');
+  }
+  function dashboard(){
+    label(loadMessage||tripLabel||item.name,36,53,'bold 40px sans-serif',white,475);
+    const tip=stopped?'Paused · Open Notes to resume':tripLabel?'Grab wheel · Push throttle':'Aim and pinch, or look for 2s';
+    label(tip,1065,53,'30px sans-serif',mint,525,'right');
+    button('prev','‹  Previous',24,107,235,92);
+    button('notes','Notes',272,107,229,92);
+    button('guide','Field guide',514,107,303,92,true);
+    button('next',manualDrive?'Auto-drive':'Next  ›',830,107,246,92);
+  }
+  function notes(){
+    photo(number,28,32,246);
+    const mode=tripLabel?'LAST STOP':close?(item.height<.48?'MAGNIFIED':'CLOSE-UP'):'FIELD NOTE';
+    label(mode+'    '+count(number+1)+' / '+roster.length,304,55,'bold 30px sans-serif',mint,666);
+    label(item.name,300,129,'62px Georgia, serif',white,842);
+    label(item.latin,303,196,'italic 37px Georgia, serif',mint,814);
+    button('dash','Hide notes',1191,42,332,102);
+    const font='39px sans-serif';
+    const c=view.ctx;
+    c.font=font;
+    let line='',y=290;
+    for(const word of (loadMessage||item.note).split(' ')){
+      const next=line?line+' '+word:word;
+      if(c.measureText(next).width>1466){
+        label(line,47,y,font,white,1466); y+=48; line=word;
+      }else line=next;
+    }
+    label(line,47,y,font,white,1466);
+    button('prev','‹  Previous',36,444,232,104);
+    if(tripLabel){
+      button('sound',sound?'Mute':'Listen',283,444,274,104);
+      button('pause',paused()?'Resume':'Pause',572,444,274,104,true);
+      button('guide','Field guide',861,444,408,104);
+    }else{
+      button('study',close?'Jeep view':'Close-up',283,444,235,104,true);
+      button('sound',sound?'Mute':'Listen',533,444,210,104);
+      button('pause',paused()?'Resume':'Pause',758,444,211,104);
+      button('guide','Field guide',984,444,285,104);
+    }
+    button('next',manualDrive?'Auto-drive':'Next  ›',1284,444,239,104);
+  }
+  function fieldGuide(){
+    label('Field guide',46,74,'68px Georgia, serif',white,490);
+    label('PAGE   '+(page+1)+' / '+pages,1552,73,'bold 34px sans-serif',mint,300,'right');
+    label('Choose an animal by pinching or holding your gaze for 2s.',800,75,'30px sans-serif',mint,760,'center');
+    const start=page*perPage;
+    for(let i=0;i<perPage && start+i<roster.length;i++){
+      const n=start+i, key='animal-'+n;
+      const x=40+384*(i%4)+(i>=4?192:0), y=i<4?147:486;
+      buttons.push({key,x,y,w:368,h:322});
+      plate(x,y,368,322,27,highlight===key?gold:n===number?mint:'#1e4747');
+      photo(n,x+62,y+3,244);
+      const color=highlight===key || n===number?ink:white;
+      label(count(n+1),x+18,y+30,'bold 26px sans-serif',color,48);
+      const name=species[roster[n]].name;
+      const c=view.ctx;
+      c.font='bold 34px sans-serif';
+      if(c.measureText(name).width<341){
+        label(name,x+184,y+272,c.font,color,340,'center');
+      }else{
+        const space=name.lastIndexOf(' ');
+        label(name.slice(0,space),x+184,y+252,c.font,color,340,'center');
+        label(name.slice(space+1),x+184,y+292,c.font,color,340,'center');
+      }
+    }
+    button('page-prev','‹  Previous page',40,851,437,107);
+    button('back','Close guide',562,851,476,107,true);
+    button('page-next','Next page  ›',1123,851,437,107);
+  }
+  function paint(){
+    if(!mount.visible || !view)return;
+    const {ctx,width,height,id,map}=view;
+    ctx.clearRect(0,0,width,height);
+    buttons=[];
+    plate(0,0,width,height,46,'rgba(7,35,37,.965)');
+    if(id==='dash')dashboard();
+    else if(id==='notes')notes();
+    else fieldGuide();
     map.needsUpdate=true;
   }
-  function pick(controller){
-    if(!controller.visible)return null;
-    controller.updateWorldMatrix(true,false);
-    ray.setFromXRController(controller);
-    const hit=ray.intersectObject(panel,false)[0];
-    if(!hit)return null;
-    const x=hit.uv.x*1400,y=(1-hit.uv.y)*440;
-    const i=Math.floor((x-20)/340);
-    return {index:y>287&&i>=0&&i<4?i:-1,uv:hit.uv};
+  function card(animal,n,focused,audio){
+    item=animal;number=n;close=focused;sound=audio;
+    paint();
   }
-  const controllers=[0,1].map(i=>{
-    const ctr=renderer.xr.getController(i);
-    seat.add(ctr);
-    ctr.addEventListener('select',()=>{
-      if(!panel.visible)return;
-      const hit=pick(ctr);
-      if(hit?.index>=0)actions[hit.index]();
-      else if(!hit)change(1);
-    });
-    return ctr;
-  });
-  function update(){
-    const hit=controllers.map(pick).sort((a,b)=>(b?.index??-2)-(a?.index??-2))[0];
-    reticle.visible=!!hit;
-    if(hit)reticle.position.set((hit.uv.x-.5)*1.55,(hit.uv.y-.5)*.487,.002);
-    const index=hit?.index??-1;
-    if(index!==over){over=index;if(text)card(...text);}
+  function clearPointers(){
+    head.visible=ring.visible=false;
+    for(const wand of wands)wand.visible=false;
+    highlight=null;
+    hideTips();
+  }
+  function show(id){
+    const wasOpen=view && view.id!=='dash';
+    if(view)view.plane.visible=false;
+    clearPointers();
+    view=sheets[id];
+    mount.position.set(view.x,view.y,view.z);
+    mount.rotation.set(Math.atan2(view.y,Math.hypot(view.x,view.z)),Math.atan2(-view.x,-view.z),0,'YXZ');
+    mount.updateMatrix();
+    inverse.copy(mount.matrix).invert();
+    view.plane.visible=true;
+    if(!!wasOpen!==(id!=='dash'))options.onMenu?.(id!=='dash');
+    paint();
+  }
+  function activate(gaze){
+    const key=controllerPick??gaze;
+    if(!key || !mount.visible || blocked() || !buttons.some(b=>b.key===key))return;
+    if(key==='guide'){
+      page=Math.floor(number/perPage);
+      returnTo=view.id;
+      show('guide');
+    }else if(key==='back')show(returnTo);
+    else if(key==='page-prev' || key==='page-next'){
+      page=(page+pages+(key==='page-next'?1:-1))%pages;
+      paint();
+    }else if(key.startsWith('animal-')){
+      const n=Number(key.slice(7));
+      show('dash');
+      if(options.select)options.select(n);else change(n-number);
+    }else if(key==='notes'||key==='dash')show(key);
+    else if(key==='prev'||key==='next'){
+      if(view.id!=='dash')show('dash');
+      change(key==='prev'?-1:1);
+    }
+    else if(key==='study'){show('dash');study();}
+    else if(key==='pause'){options.togglePause?.();paint();}
+    else if(key==='sound')toggleSound();
+  }
+  function hit(pose,cursor){
+    if(!pose)return null;
+    origin.copy(pose.position).applyMatrix4(inverse);
+    rotation.copy(pose.orientation);
+    direction.set(0,0,-1).applyQuaternion(rotation).transformDirection(inverse);
+    if(direction.z>=-.001||origin.z<=0)return null;
+    origin.addScaledVector(direction,-origin.z/direction.z);
+    const x=view.width/2+origin.x/view.scale, y=view.height/2-origin.y/view.scale;
+    if(x<0||x>view.width||y<0||y>view.height)return null;
+    if(cursor){
+      cursor.visible=true;
+      cursor.position.set(origin.x,origin.y,.005);
+    }
+    return buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)?.key??null;
+  }
+  const isWand=source=>source && !source.hand && source.targetRayMode==='tracked-pointer';
+  function controllerTarget(frame,source,space,cursor){
+    if(!space||!source.targetRaySpace)return null;
+    return hit(frame?.getPose(source.targetRaySpace,space)?.transform,cursor);
+  }
+  // This listener runs before wingInput's select handler. A controller
+  // trigger must hit its own target, never a different head-aimed button.
+  function selectSource(event){
+    const s=event.inputSource;
+    controllerPick=isWand(s)?controllerTarget(event.frame,s,renderer.xr.getReferenceSpace())||'':null;
+  }
+  function update(frame=renderer.xr.getFrame(),space=renderer.xr.getReferenceSpace()){
+    if(!input||!frame||!view)return;
+    controllerPick=null;
+    const previous=highlight;
+    clearPointers();
+    if(driving())blockedUntil=performance.now()+300;
+    const visible=!session.visibilityState || session.visibilityState==='visible';
+    let gaze=null;
+    if(visible && space && !blocked()){
+      gaze=hit(frame.getViewerPose(space)?.transform,head);
+      let i=0;
+      for(const source of session.inputSources){
+        if(isWand(source)&&i<wands.length){
+          highlight=controllerTarget(frame,source,space,wands[i++])||highlight;
+        }
+      }
+    }
+    highlight ||= gaze;
+    const trip=options.getTrip?.();
+    const label=trip?.driving?'To '+trip.label:'';
+    const manual=!!(trip?.driving&&trip.manual), frozen=paused();
+    const message=status.textContent;
+    if(previous!==highlight || tripLabel!==label || manualDrive!==manual || stopped!==frozen || loadMessage!==message){
+      tripLabel=label;manualDrive=manual;stopped=frozen;loadMessage=message;
+      paint();
+    }
+    const result=input.update(frame,space,gaze,drawTips);
+    ring.visible=head.visible&&result.progress>0;
+    if(ring.visible){
+      ring.position.copy(head.position);
+      ring.geometry.setDrawRange(0,Math.floor(72*result.progress)*6);
+    }
   }
   function leave(){
-    panel.visible=false;reticle.visible=false;
+    session?.removeEventListener('select',selectSource);
+    input?.dispose();
+    input=null;session=null;
+    if(view && view.id!=='dash')options.onMenu?.(false);
+    if(view)view.plane.visible=false;
+    view=null;mount.visible=false;
+    blockedUntil=0;controllerPick=null;
+    clearPointers();
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);resize();
   }
   renderer.xr.addEventListener('sessionend',leave);
   if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>enter.hidden=!ok).catch(()=>{});
   enter.onclick=async()=>{
-    let session;
+    let requested;
     try{
-      session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
+      requested=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
       camera.position.set(0,0,0);camera.rotation.set(0,0,0);
-      await renderer.xr.setSession(session);
-      panel.visible=true;
-      status.textContent='';
+      if(!sheets.dash){
+        sheet('dash',1100,224,1.22,.53,-.49,-1.7);
+        sheet('notes',1560,584,1.88,0,-.54,-1.66);
+        sheet('guide',1600,1000,2.03,0,-.16,-1.68);
+      }
+      await renderer.xr.setSession(requested);
+      session=requested;
+      session.addEventListener('select',selectSource);
+      input=wingInput(session,activate);
+      mount.visible=true;
+      status.textContent=tripLabel=loadMessage='';
+      show('dash');
     }catch(e){
-      if(session)await session.end().catch(()=>{});
+      if(requested)await requested.end().catch(()=>{});
       leave();
       status.textContent='VR could not start. Open the full page in your headset and allow immersive access.';
     }

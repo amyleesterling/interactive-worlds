@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 
-// The passenger's eyes are at (0,1.85,0). Dimensions are in metres.
+// The driver's eyes are at (0,1.85,0). Dimensions are in metres.
 export function createJeep(scene) {
   const cabin = new T.Group();
   cabin.name = 'Open safari truck';
@@ -162,8 +162,8 @@ export function createJeep(scene) {
       c.fillStyle='#ececd0';
       for(let i=0;i<240;i++) c.fillRect(rand()*w,rand()*h,.65,.7);
     });
-    const mx=x+s*.19,mz=-.606;
-    bend(steel,[[x,1.225,-.563],[x+s*.125,1.303,-.582],[mx,1.36,mz],[mx,1.447,mz]],.013);
+    const mx=x+s*.19,mz=s<0?-.206:-.606;
+    bend(steel,[[x,1.225,mz+.043],[x+s*.125,1.303,mz+.024],[mx,1.36,mz],[mx,1.447,mz]],.013);
     const angle=Math.atan2(-mx,-mz)*.52;
     box(rubber,mx,1.467,mz,.159,.212,.054,.024,rot(0,angle));
     plate(mirror,mx+.028*Math.sin(angle),1.467,mz+.028*Math.cos(angle),.133,.18,rot(0,angle));
@@ -176,12 +176,14 @@ export function createJeep(scene) {
     for(let j=0;j<19;j++)box(rubber,x+(j-9)*.016,1.301,-.641,.004,.007,.051);
   }
   for(let j=0;j<3;j++) box(steel,.375+j*.034,1.293,-.518,.018,.011,.04,.004);
-  box(dark,-.061,1.085,-.468,.553,.218,.026,.012);
-  box(body,-.061,1.085,-.453,.544,.205,.022,.011);
-  rod(steel,[-.067,1.146,-.454],[-.067,1.146,-.426],.021,16);
-  box(dark,-.067,1.146,-.425,.018,.004,.004);
-  bend(rubber,[[-.24,1.028,-.461],[-.24,1.028,-.391],[-.2,1.028,-.364],[.064,1.028,-.364],[.102,1.028,-.39],[.102,1.028,-.461]],.016);
-  for(const x of [-.24,.102])box(steel,x,1.028,-.431,.05,.043,.028,.009);
+  // The left seat is the driving seat. Keep the passenger side clear of
+  // anything that looks like a second set of working controls.
+  box(dark,.805,1.085,-.468,.553,.218,.026,.012);
+  box(body,.805,1.085,-.453,.544,.205,.022,.011);
+  rod(steel,[.805,1.146,-.454],[.805,1.146,-.426],.021,16);
+  box(dark,.805,1.146,-.425,.018,.004,.004);
+  bend(rubber,[[.626,1.028,-.461],[.626,1.028,-.391],[.666,1.028,-.364],[.930,1.028,-.364],[.968,1.028,-.39],[.968,1.028,-.461]],.016);
+  for(const x of [.626,.968])box(steel,x,1.028,-.431,.05,.043,.028,.009);
   box(rubber,.375,1.125,-.451,.25,.153,.049,.018);
   box(dark,.375,1.139,-.419,.154,.055,.017,.007);
   const radio=dialMat(512,144,(c,w,h)=>{
@@ -198,8 +200,8 @@ export function createJeep(scene) {
     ring(steel,x,y,-.435,.04,.004);
     for(let i=-2;i<=2;i++)box(rubber,x,y+i*.011,-.431,.071-Math.abs(i)*.008,.004,.012);
   }
-  // Printed speed, fuel and water-temperature dials.
-  box(rubber,.805,1.108,-.452,.489,.239,.081,.034);
+  // Printed oil, fuel and water-temperature dials.
+  box(rubber,-.061,1.108,-.452,.489,.239,.081,.034);
   function gauge(x,r,text,labels,reading) {
     const face=dialMat(256,256,(c,w,h)=>{
       c.fillStyle='#171e1f'; c.fillRect(0,0,w,h);
@@ -221,26 +223,11 @@ export function createJeep(scene) {
     const circle=new T.CircleGeometry(r,32);
     add(face,circle,x,1.113,-.41);
   }
-  gauge(.806,.094,'km/h',[0,20,40,60,80,100,120],-.757);
-  gauge(.637,.054,'FUEL',['E','','','½','','','F'],.43);
-  gauge(.974,.054,'TEMP',['C','','','','','','H'],-.22);
-  // Tilted steering wheel, spokes, stalk and gear levers.
-  const wheel=new V(.789,1.25,-.296), tilt=rot(-.52);
-  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(tilt).add(wheel).toArray();
-  rod(rubber,[.789,1.03,-.456],local(0,0,0),.053,16,.034);
-  ring(rubber,...wheel.toArray(),.192,.018,tilt);
-  for(const a of [0,pi,1.5*pi]){
-    rod(steel,local(0,0,0),local(Math.cos(a)*.19,Math.sin(a)*.19,0),.021,8,.013);
-  }
-  rod(rubber,local(0,0,-.026),local(0,0,.033),.055,20);
-  rod(steel,local(0,0,.032),local(0,0,.038),.029,16);
-  rod(rubber,[.789,1.189,-.331],[.542,1.223,-.375],.009,8,.014);
+  gauge(-.061,.094,'OIL',[0,10,20,30,40,50,60],.05);
+  gauge(-.23,.054,'FUEL',['E','','','½','','','F'],.43);
+  gauge(.107,.054,'TEMP',['C','','','','','','H'],-.22);
+  // The animated wheel and hand throttle are built in controls.js.
   box(belt,.367,.805,.067,.178,.337,.924,.032);
-  for(const [x,z,h] of [[.36,-.229,1.145],[.36,-.036,1.051]]){
-    rod(rubber,[x,.954,z],[x,.998,z],.063,12,.021);
-    rod(steel,[x,.985,z],[x,h,z+.034],.011);
-    add(rubber,new T.SphereGeometry(.035,14,8),x,h,z+.034);
-  }
   // Leather seats with ribbed cushions and stitched perimeter welts.
   for(const x of [0,.752]){
     for(const z of [-.025,.886]){

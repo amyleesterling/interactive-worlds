@@ -86,12 +86,15 @@ export async function animal(id,ratio=1) {
   };
 }
 
+// Keep the road clear all the way around the loop.
 const cast=[
- ['giraffe',-9.7,-21,1.1,1],['giraffe',-12,-24,.65,.75],
- ['african-elephant',11,-24,-1.41,1],['african-elephant',14,-26,-1.42,.67],
- ['zebra',-5.6,-12,1.07,.96],['zebra',-7.6,-13.8,1.35,.72],
- ['thomsons-gazelle',2.2,-17,-1.14,1],['thomsons-gazelle',3.7,-18,1.8,.84],
- ['african-elephant',-18,2,2.62,.95],['zebra',7,9,-1.7,1],['giraffe',-5,19,2.6,.9]
+ ['giraffe',-9,-20,1.1,1],['giraffe',-13,-22,.65,.75],
+ ['african-elephant',9,-26,-1.41,1],['african-elephant',13,-28,-1.42,.67],
+ ['zebra',-7,-12,1.07,.96],['zebra',-9,-14,1.35,.72],
+ ['thomsons-gazelle',8,-4,-1.14,1],['thomsons-gazelle',10,-6,1.8,.84],
+ ['zebra',26,-24,1.48,.91],['zebra',38,-12,-1.1,.9],['zebra',-8,13,.9,1],
+ ['giraffe',37,17,-1.8,.85],['giraffe',19,25,2.6,.9],
+ ['african-elephant',17,7,2.62,.95],['african-elephant',8,24,1.3,.83]
 ];
 const herd=new Set(cast.map(row=>row[0]));
 export function populate(group) {

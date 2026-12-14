@@ -29,6 +29,8 @@ export function habitat(scene,renderer) {
   scene.add(field);
   const skyMap=new T.TextureLoader().load('assets/dawn.webp');
   skyMap.colorSpace=T.SRGBColorSpace;
+  skyMap.generateMipmaps=false;
+  skyMap.minFilter=T.LinearFilter;
   const plate=new T.TextureLoader().load('assets/plain.webp');
   plate.colorSpace=T.SRGBColorSpace;
   const sky=new T.Mesh(new T.SphereGeometry(500,64,32),new T.ShaderMaterial({
@@ -64,8 +66,10 @@ export function habitat(scene,renderer) {
   sky.renderOrder=-50;
   sky.position.y=eye;
   field.add(sky);
-  const wind=createGround(field);
-  createTrees(field,ground);
+  const landscape=new T.Group();
+  field.add(landscape);
+  const wind=createGround(landscape);
+  createTrees(landscape,ground);
   createJeep(field);
 
   // Follow the actual skinned silhouette without requiring another shadow pass
@@ -79,5 +83,13 @@ export function habitat(scene,renderer) {
   motes.setAttribute('position',new T.Float32BufferAttribute(dust,3));
   const pollen=new T.Points(motes,new T.PointsMaterial({color:0xffedb9,size:.013,opacity:.53,transparent:true,depthWrite:false}));
   field.add(pollen);
-  return {field,update(t){wind(t);pollen.position.set(.85*Math.sin(t*.16),.13*Math.sin(t*.73),.3*Math.cos(t*.5));}};
+  const up = new T.Vector3(0,1,0);
+  return {field,landscape,update(t){
+    const angle=landscape.rotation.y;
+    sky.rotation.y=angle;
+    sunlight.position.set(-18,12,-9).applyAxisAngle(up,angle).add(sunlight.target.position);
+    rim.position.set(1,1,-4).applyAxisAngle(up,angle);
+    wind(t);
+    pollen.position.set(.85*Math.sin(t*.16),.13*Math.sin(t*.73),.3*Math.cos(t*.5));
+  }};
 }

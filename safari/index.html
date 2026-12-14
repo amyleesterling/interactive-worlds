@@ -10,8 +10,9 @@
   <link rel="icon" href="data:,">
   <link rel="preload" href="assets/dawn.webp" as="image" crossorigin="anonymous">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="main.js"></script>
+  <link rel="stylesheet" href="style.css?v=drive">
+  <link rel="stylesheet" href="driver.css">
+  <script type="module" src="main.js?v=drive"></script>
 </head>
 <body>
   <canvas id="scene" tabindex="0" aria-label="Safari. Drag to look around. Use left and right arrows to switch animals. Pinch or scroll to zoom."></canvas>
@@ -22,7 +23,7 @@
       <button id="audio" aria-label="Play narration and wind" title="Narration and wind" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 10L21 15M16 15L21 10"/><path class="on" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
       <button id="fullscreen" title="Full screen" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
       <button id="vr" hidden><svg viewBox="0 0 24 24"><path d="M2 8Q2 6 5 6H19Q22 6 22 8V16Q22 19 18 18L14 15H10L6 18Q2 19 2 16Z"/><circle cx="7" cy="11" r="1"/><circle cx="17" cy="11" r="1"/></svg>Enter VR</button>
-      <button id="guide"><svg viewBox="0 0 24 24"><path d="M12 7Q7 4 2 6V19Q7 17 12 20Q17 17 22 19V6Q17 4 12 7V20"/></svg>Field guide</button>
+      <button id="guide" aria-haspopup="dialog" aria-label="Field guide" aria-controls="book"><svg viewBox="0 0 24 24"><path d="M12 7Q7 4 2 6V19Q7 17 12 20Q17 17 22 19V6Q17 4 12 7V20"/></svg><span><span>Field </span>guide</span></button>
     </nav>
   </header>
   <main>
@@ -41,20 +42,75 @@
       </div>
       <div class="tools">
         <button id="prev" aria-label="Previous animal" title="Previous"><svg viewBox="0 0 24 24"><path d="M16 4L8 12L16 20"/></svg></button>
-        <button class="light" id="inspect"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L22 22M6.5 10H13.5M10 6.5V13.5"/></svg><span>Close-up</span></button>
-        <button id="next" aria-label="Next animal" title="Next"><svg viewBox="0 0 24 24"><path d="M8 4L16 12L8 20"/></svg></button>
+        <button id="inspect" aria-label="Close-up"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L22 22M6.5 10H13.5M10 6.5V13.5"/></svg><span>Close-up</span></button>
+        <button class="light" id="next" aria-label="Next animal" title="Drive to next animal">Next<svg viewBox="0 0 24 24"><path d="M8 4L16 12L8 20"/></svg></button>
+        <button id="manual" title="Drive the jeep"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M2.6 9.5Q12 7 21.4 9.5M2 11Q10 12 10 22M22 11Q14 12 14 22"/></svg>Drive</button>
         <button id="pause" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24"><path class="off" d="M8 6V18M16 6V18" stroke-width="4"/><path class="on" d="M6 4L20 12L6 20Z" fill="currentColor"/></svg></button>
         <button id="find" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1"/><path d="M12 1V6M12 18V23M1 12H6M18 12H23"/></svg></button>
       </div>
+    </section>
+    <section id="journey" hidden aria-label="Jeep controls">
+      <div class="route-label">
+        <div id="tripTag" class="tag">On the trail</div>
+        <h2 id="target"></h2>
+        <div class="route-info"><progress id="routeMeter" max="1" value="0"></progress><span id="odometer"></span></div>
+      </div>
+      <div id="autoTools">
+        <button id="brake">Pause</button><button id="takeWheel" class="light">Take the wheel</button>
+      </div>
+      <div id="stickTools">
+        <div id="steer"><button id="turnLeft" aria-label="Steer left">‹</button><button id="turnRight" aria-label="Steer right">›</button></div>
+        <button id="finishDrive">Auto drive</button>
+        <button id="gas" class="light">Hold Go</button>
+      </div>
+      <p id="driveHelp">Hold Go to move. Release to brake. Steer with the arrows.</p>
     </section>
   </main>
   <div id="hint">Drag to look around</div>
   <div id="status" role="status">Loading the savanna…</div>
   <dialog id="book" aria-labelledby="heading">
-    <div class="bookhead"><h2 id="heading">Field guide</h2><button id="close" aria-label="Close field guide">×</button></div>
-    <p>35 species from across Africa. Select an animal to meet it.</p>
-    <div id="grid"></div>
-    <footer>A fictional landscape with AI-generated scenery and models. Species come from different habitats and regions. Scale and motion are approximate. Select a scientific name for its source. <a href="credits.html" target="_blank" rel="noopener">Credits ↗</a></footer>
+    <div class="bookhead">
+      <h2 id="heading">Field guide</h2>
+      <div class="guide-tally"><span id="tally"></span><progress id="sightings" aria-label="Species seen"></progress></div>
+      <button id="close" aria-label="Close field guide" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="guide-tools">
+      <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
+        <input id="guide-search" type="search" placeholder="Find an animal" autocomplete="off" aria-label="Search by common or scientific name">
+      </label>
+      <select id="guide-filter" aria-label="Filter animals">
+        <option value="all">All species</option>
+        <optgroup label="Sightings">
+          <option value="seen">Seen</option>
+          <option value="unseen">To find</option>
+        </optgroup>
+        <optgroup label="Animal groups">
+          <option value="Mammal">Mammals</option>
+          <option value="Bird">Birds</option>
+          <option value="Reptile">Reptiles</option>
+          <option value="Insect">Insects</option>
+        </optgroup>
+      </select>
+    </div>
+    <div id="guide-pages">
+      <div id="guide-results" role="status"><span></span><button id="guide-all">Show all</button></div>
+      <div id="grid"></div>
+      <footer><span id="guide-saved"></span> This fictional landscape brings together animals from different parts of Africa. Scenery and models were made with AI. Scale and motion are approximate. <a href="credits.html" target="_blank" rel="noopener">Credits</a></footer>
+    </div>
+    <template id="guide-page">
+      <article>
+        <i aria-hidden="true"></i>
+        <div class="species-label">
+          <span class="guide-number"></span><span class="guide-check"></span>
+          <h3></h3><em></em>
+        </div>
+        <p></p>
+        <div class="guide-links">
+          <a target="_blank" rel="noopener noreferrer">Source <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+          <button></button>
+        </div>
+      </article>
+    </template>
   </dialog>
   <noscript>Enable JavaScript to start the 3D safari.</noscript>
   <script>

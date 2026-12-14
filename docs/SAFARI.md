@@ -4,9 +4,9 @@
 
 ## The next shot
 
-Keep the jeep parked. A zebra crosses a patch of bare soil about five metres away. Grass bends in front of the nearer hoof. A flick of the ear, a shift in weight and a breath precede the first step. Ask the visitor to pick one stripe above the shoulder. After the zebra turns, see whether they can find it again. This tests a genuine observation, an individual marking, and all the hard parts of a close wildlife shot in under a minute.
+After pulling up beside the zebra, park the jeep for the shot. A zebra crosses a patch of bare soil about five metres away. Grass bends in front of the nearer hoof. A flick of the ear, a shift in weight and a breath precede the first step. Ask the visitor to pick one stripe above the shoulder. After the zebra turns, see whether they can find it again. This tests a genuine observation, an individual marking, and all the hard parts of a close wildlife shot in under a minute.
 
-The published prototype uses a fictional landscape. Its sky, distant tree line and soil texture were generated. The terrain, jeep, vegetation and animals have geometry. All 35 models can be selected, with a small background herd. Ten have procedural walks. None of the following scans or motion studies is included yet.
+The published prototype uses a fictional landscape. Its sky, distant tree line and soil texture were generated. The terrain, jeep, vegetation and animals have geometry. The jeep follows a 15-metre-radius circuit with six stops. Select any of 35 models in the field guide to meet it at the next stop. A small herd stays in the landscape. Ten have procedural walks. None of the following scans or motion studies is included yet.
 
 ## Build one place at a time
 
@@ -17,7 +17,7 @@ The published prototype uses a fictional landscape. Its sky, distant tree line a
 | 10 to 80 metres | Scatter several local tree and shrub variants with irregular spacing. Leave gaps where animals pass. Use simplified meshes and reduce movement with distance. | Look across the herd for duplicates, hovering roots, repeating clumps and visible changes in detail. |
 | Far horizon and sky | Photograph a 360° high dynamic range panorama at the location. Match the dominant light direction, softness, exposure and horizon to that image. | Rotate through a full circle. Check the join, the sun direction, haze and the color of shadowed skin. |
 
-These ranges are proposed for the parked-jeep shot. Move the boundary of the actual 3D scene farther away if the jeep begins to drive.
+These ranges are proposed for the parked-jeep shot. For driving shots, measure from the nearest point on the whole route so the scenery has depth at every stop.
 
 ## Starting material
 

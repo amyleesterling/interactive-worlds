@@ -10,16 +10,18 @@ function random(seed) {
 
 // x, z, height, spread, mature trunk fork count. Leave a clear view
 // down the track, with an airy crown framing the right side.
+// The grove at the centre and the acacias fringing the road leave a
+// continuous clear grass verge for the wildlife and the vehicle.
 const stand = [
-  [10.4,-14.6,8.2,1.02,4], [-18,-22,6.4,1.12,3],
-  [-24,-18,4.3,.70,2], [26,5.5,6.8,.85,3],
-  [6.5,18.4,6.9,1.16,3], [-13,10,7.6,.90,4],
+  [9.2,-6,7.7,1.00,4], [-12,-16,6.4,1.12,3],
+  [-24,-18,4.3,.70,2], [37,13,6.8,.85,3],
+  [8,25,6.9,1.16,3], [-11,7,7.6,.90,4],
   [-27,2,4.6,1.02,3], [32,-19,6.3,.87,3],
-  [-37,-23,5.7,.71,3], [-13.6,-42,4.5,.93,3],
-  [-8,-43,3,.72,2], [8,-46,5.8,1.10,4],
-  [28,-36,6.2,.96,3], [36,20,4.3,1,2],
-  [27,36,5.6,1.02,3], [-9,42,5.1,1.08,3],
-  [-17,44,4,.92,2], [-44,16,5.2,.85,3],
+  [52,-25,5.7,.71,3], [-13.6,-42,4.5,.93,3],
+  [-8,-43,3,.72,2], [9,-30,5.8,1.10,4],
+  [28,-36,6.2,.96,3], [41,-4,4.3,1,2],
+  [27,36,5.6,1.02,3], [21.6,4.4,5.7,.95,3],
+  [-17,44,4,.92,2], [55,16,5.2,.85,3],
 ];
 
 let woodland;
@@ -31,7 +33,7 @@ function trees() {
   const signed = () => rnd()*2-1;
   const step = (base,angle,length,rise)=> new V(base.x+length*Math.cos(angle),base.y+rise,base.z+length*Math.sin(angle));
   for(const [x,z,h,spread,count] of stand){
-    const close = Math.hypot(x,z) < 30;
+    const close = Math.abs(Math.hypot(x-15,z)-15) < 14;
     // Normalize the tree to one unit until the final coordinate transform.
     const scale = p=>new V(x+h*p.x,p.y*h,z+h*p.z);
     function limb(start,end,base,tip,n,sides,sag=0){
@@ -127,14 +129,14 @@ function canvas(w,h) {
 }
 
 // Project the same trunks and clusters onto the plain. The ground and grass
-// both sample this field at uv = world.xz / 128 + 0.5.
+// both sample this field in local space centred on the 15 m driving loop.
 export function treeShadows(){
   const {limbs,fans} = trees();
   const rnd = random(3220);
   const ctx = canvas(1024,1024);
   ctx.fillStyle = 'white';
   ctx.fillRect(0,0,1024,1024);
-  ctx.setTransform(8,0,0,-8,512,512);
+  ctx.setTransform(8,0,0,-8,512-15*8,512);
   ctx.lineCap = 'round';
   const proj = p => [p.x+1.5*p.y,p.z+.75*p.y];
   ctx.strokeStyle = '#777';

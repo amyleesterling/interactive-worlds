@@ -1,0 +1,69 @@
+#next,#manual,#inspect{padding:0 16px}
+#next{gap:3px}
+#journey button{padding:0 20px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#journey,#stickTools,#steer,#autoTools,.route-info{display:flex;align-items:center;gap:12px}
+#journey{align-items:flex-end;justify-content:space-between}
+#journey h2{margin:10px 0 13px}
+.route-info{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#routeMeter{width:clamp(104px,15vw,240px);height:5px;border:0;appearance:none;background:#f2fffe38;border-radius:8px;overflow:hidden}
+#routeMeter::-webkit-progress-bar{background:#f2fffe38}
+#routeMeter::-webkit-progress-value{background:#bcf5e2}
+#routeMeter::-moz-progress-bar{background:#bcf5e2}
+#journey[data-manual=true]{display:block}
+#journey[data-manual=true] .route-label{text-align:center;margin-bottom:14px}
+#journey[data-manual=true] .tag,#journey[data-manual=true] .route-info{justify-content:center}
+#journey[data-manual=true] .tag:before{display:none}
+#journey[data-manual=true] h2{font-size:clamp(23px,2vw,32px);margin:5px 0}
+#stickTools{justify-content:space-between}
+#steer button,#gas{height:58px;font-size:18px;min-width:72px}
+#steer button{font:38px/1 system-ui; padding:0 9px}
+#steer button.held{background:var(--mint);color:#10342b}
+#gas.held{background:#fff;box-shadow:0 0 0 5px #a2f3de67}
+#driveHelp{text-align:center;margin-top:10px;font-size:14px}
+#journey[data-manual=false] :is(#stickTools,#driveHelp),#journey[data-manual=true] #autoTools{display:none}
+#journey[data-manual=true] .route-label{position:fixed;top:max(13vh,85px);left:50%;transform:translateX(-50%);min-width:min(310px,90vw);padding:12px 20px;border-radius:20px;background:#0f2f35aa;backdrop-filter:blur(10px)}
+@media(min-width:911px) and (orientation:landscape){
+ #journey[data-manual=true] .route-label{left:auto;right:4%;transform:none;top:max(12vh,84px)}
+}
+@media(max-width:1100px){#find{display:none}.tools{gap:7px}#next,#manual,#inspect{padding-inline:13px}}
+@media(max-width:910px) and (orientation:landscape){
+ #manual svg,#inspect svg,#next svg{display:none}
+ #journey h2{font-size:26px}
+ #journey button{padding-inline:14px}
+ #driveHelp{display:none}
+ #journey[data-manual=true] .route-label{top:auto;bottom:4%;pointer-events:none}
+ #journey[data-manual=true] .tag,#journey[data-manual=true] h2{display:none}
+ #journey #finishDrive{position:fixed;top:62px;right:3%}
+ #steer button,#gas{min-width:54px;height:46px}
+}
+@media(max-width:700px) and (orientation:landscape){
+ .tools{gap:5px} #next,#manual,#inspect{font-size:13px;padding-inline:10px}
+ #inspect span{display:none} #inspect svg{display:block}
+ #journey h2{font-size:22px}
+}
+@media(orientation:portrait) and (max-width:920px){
+ #journey{display:block}
+ #autoTools{margin-top:20px}
+ #journey button{padding-inline:14px}
+ #driveHelp{font-size:12px}
+ #steer,#stickTools{gap:7px}
+ #steer button,#gas{min-width:51px;height:51px}
+ #journey #gas{font-size:15px}
+ #journey[data-manual=true] .route-label{top:max(11vh,73px);padding:9px 14px}
+ #journey[data-manual=true] h2{font-size:22px}
+}
+@media(max-width:510px) and (orientation:portrait){
+ #next svg,#manual svg{display:none}
+ #inspect span{display:none}
+ #inspect svg{display:block}
+ #manual,#next{font-size:14px;padding-inline:17px}
+ #inspect{padding:0}
+ .tools{gap:clamp(6px,1.8vw,10px)}
+ #manual.held{background:var(--mint)}
+}
+@media(max-width:374px){
+ #manual,#next{padding-inline:11px}
+ #journey button{padding-inline:10px}
+ #steer button,#gas{min-width:43px}
+ #journey #finishDrive{font-size:13px}
+}
