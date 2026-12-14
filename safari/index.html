@@ -8,7 +8,7 @@
   <meta property="og:image" content="https://interactive-worlds-two.vercel.app/safari/assets/preview.jpg">
   <meta name="description" content="A sunrise safari in 3D. Meet 35 animals from African savannas, explore their field notes and see them up close.">
   <link rel="icon" href="data:,">
-  <link rel="preload" href="assets/dawn.webp" as="image">
+  <link rel="preload" href="assets/dawn.webp" as="image" crossorigin="anonymous">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="main.js"></script>
@@ -57,5 +57,28 @@
     <footer>A fictional landscape with AI-generated scenery and models. Species come from different habitats and regions. Scale and motion are approximate. Select a scientific name for its source. <a href="credits.html" target="_blank" rel="noopener">Credits ↗</a></footer>
   </dialog>
   <noscript>Enable JavaScript to start the 3D safari.</noscript>
+  <script>
+    // Remember an early tap while the browser downloads the 3D modules.
+    (() => {
+      const button = document.getElementById('begin');
+      const contents = Array.from(button.childNodes);
+      function waitForScene() {
+        button.disabled = true;
+        button.textContent = 'Loading…';
+      }
+      button.onclick = waitForScene;
+      document.addEventListener('DOMContentLoaded', () => {
+        const tapped = button.disabled;
+        button.disabled = false;
+        if (button.onclick === waitForScene) {
+          button.textContent = 'Reload scene';
+          button.onclick = () => location.reload();
+        } else if (tapped) {
+          button.replaceChildren(...contents);
+          button.click();
+        }
+      }, {once:true});
+    })();
+  </script>
 </body>
 </html>

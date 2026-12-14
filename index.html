@@ -52,5 +52,28 @@
   <aside><button id="center" aria-label="Recenter view" title="Recenter view"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 2V5M20 35V38M2 20H5M35 20H38"/><g id="needle"><path d="M20 8L25 26L20 23L15 26Z" fill="white"/></g></svg></button>Drag to explore</aside>
   <dialog><h2>Enter VR</h2><p id="help"></p><form method="dialog"><button class="primary">Got it</button></form></dialog>
   <noscript>Enable JavaScript for the interactive flight.</noscript>
+  <script>
+    // Remember an early tap while the browser downloads the 3D modules.
+    (() => {
+      const button = document.getElementById('start');
+      const contents = Array.from(button.childNodes);
+      function waitForScene() {
+        button.disabled = true;
+        button.textContent = 'Loading…';
+      }
+      button.onclick = waitForScene;
+      document.addEventListener('DOMContentLoaded', () => {
+        const tapped = button.disabled;
+        button.disabled = false;
+        if (button.onclick === waitForScene) {
+          button.textContent = 'Reload scene';
+          button.onclick = () => location.reload();
+        } else if (tapped) {
+          button.replaceChildren(...contents);
+          button.click();
+        }
+      }, {once:true});
+    })();
+  </script>
 </body>
 </html>
