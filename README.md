@@ -31,3 +31,15 @@ The coast has depth. Fly along the headlands, cross the ridge and come back from
 The birds are animated 3D models with a simplified wing stroke. Headset sessions show the 3D coast from a stationary viewpoint with guided captions and head tracking. Free flight is available in the ordinary browser view.
 
 [Series and episode ideas](docs/SERIES.md) · [Production plan, credits and headset checks](docs/PRODUCTION.md) · [Narration script](chapters.js)
+
+## First Light
+
+![First Light in the browser](safari/assets/preview.jpg)
+
+[Visit the sunrise safari](https://interactive-worlds-two.vercel.app/safari/) or open [the two experiences together](https://amysterling.org/vr/?world=safari). When serving locally, open [/safari/](http://localhost:8000/safari/). Internet access is required for the 35 existing GLB files in the Animal Game collection. The loader uses GitHub Pages with a pinned GitHub fallback.
+
+Drag to look around the parked jeep. Pinch or scroll to zoom. Tap a nearby animal or choose **Field guide** to select a species. Try [the elephant](https://interactive-worlds-two.vercel.app/safari/#african-elephant) or [the moth](https://interactive-worlds-two.vercel.app/safari/#mopane-emperor-moth). Select **Close-up** to rotate the animal. Small species open magnified. Use left and right for species, up and down for zoom, G for the guide, C for close-up, and Home to recenter.
+
+In a compatible headset browser, open the full page over HTTPS and choose **Enter VR**. Look down toward the dashboard and aim at a control. Select with a trigger or an available system pinch. Selecting away from the dashboard advances to the next species. Physical headset validation is pending.
+
+The sky and distant landscape use generated panoramas. The ground, grass, acacias, jeep and animals are geometry. The herd around the jeep stays in view while the featured animal changes. Ten species have walking cycles. The others have smaller movements appropriate to the available meshes. The rigs are created at load time in [motion.js](safari/motion.js). The original files are unchanged. See [credits and limits](safari/credits.html) and [species references](safari/species.js).

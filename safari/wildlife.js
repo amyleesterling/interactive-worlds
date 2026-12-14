@@ -1,0 +1,114 @@
+import * as T from '../vendor/three.module.min.js';
+import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {animalFile} from './roster.js';
+import {species} from './species.js';
+import {rigAnimal} from './motion.js';
+import {ground} from './ground.js';
+
+const main='https://amyleesterling.github.io/the-animal-game/models/';
+const backup='https://raw.githubusercontent.com/amyleesterling/the-animal-game/bf658e85ca4287780415f7618c3e171666f4af13/public/models/';
+const loader=new GLTFLoader();
+const library=new Map(), users=new Map();
+function load(id) {
+  if(!library.has(id)){
+    const task=(async()=>{
+      const file=animalFile(id);
+      for(const prefix of [main,backup]){
+        try {
+          const r=await fetch(prefix+file,{signal:AbortSignal.timeout(18000)});
+          if(!r.ok)throw Error(r.status);
+          return (await loader.parseAsync(await r.arrayBuffer(),'')).scene;
+        } catch (e) { if(prefix===backup){library.delete(id);throw e;} }
+      }
+    })();
+    library.set(id,task);
+  }
+  return library.get(id);
+}
+const occlusion=document.createElement('canvas');
+occlusion.width=occlusion.height=128;
+const ctx=occlusion.getContext('2d');
+const gradient=ctx.createRadialGradient(64,64,0,64,64,64);
+gradient.addColorStop(0,'#220e08b3');gradient.addColorStop(.56,'#2415086a');gradient.addColorStop(1,'#20140700');
+ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(occlusion),transparent:true,depthWrite:false});
+const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+
+export async function animal(id,ratio=1) {
+  const source=await load(id), copy=source.clone(true);
+  users.set(id,1+(users.get(id)||0));
+  const parent=new T.Group(), display=new T.Group();
+  const rig=rigAnimal(copy,id);
+  const bounds=new T.Box3().setFromObject(copy,true);
+  const size=bounds.getSize(new T.Vector3());
+  const center=bounds.getCenter(new T.Vector3());
+  const width=id==='african-monarch'?.08:id==='mopane-emperor-moth'?.12:0;
+  const height=width?width*size.y/size.x:species[id].height*ratio;
+  copy.position.set(-center.x,-bounds.min.y,-center.z);
+  display.add(copy);
+  display.scale.setScalar(height/size.y);
+  copy.traverse(obj=>{
+    if(!obj.isMesh)return;
+    obj.castShadow=true;
+    obj.material.roughness=.89;
+    obj.material.metalness=0;
+    obj.material.side=T.DoubleSide;
+  });
+  const extent=size.clone().multiplyScalar(height/size.y);
+  const pool=new T.Mesh(patch,shadow);
+  pool.scale.set(Math.max(extent.x*2.2,height*.75),1,extent.z*1.24);
+  pool.renderOrder=2;
+  parent.add(pool,display);
+  return {
+    id,rig,height,extent,parent,display,pool,
+    stand(x,z,heading){
+      parent.rotation.set(0,heading,0);
+      parent.position.set(x,ground(x,z),z);
+      pool.position.y=.017;
+    },
+    dispose(){
+      parent.removeFromParent();
+      copy.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.dispose();o.geometry.dispose();}});
+      // Models reused in the background stay resident. Release large texture
+      // allocations for species the visitor has moved past.
+      users.set(id,users.get(id)-1);
+      if(!users.get(id) && !herd.has(id) && library.get(id)){
+        library.delete(id);
+        source.traverse(o=>{
+          if(!o.isMesh)return;
+          for(const map of new Set(Object.values(o.material).filter(v=>v?.isTexture))){
+            map.dispose();map.image?.close?.();
+          }
+          o.material.dispose();o.geometry.dispose();
+        });
+      }
+    }
+  };
+}
+
+const cast=[
+ ['giraffe',-9.7,-21,1.1,1],['giraffe',-12,-24,.65,.75],
+ ['african-elephant',11,-24,-1.41,1],['african-elephant',14,-26,-1.42,.67],
+ ['zebra',-5.6,-12,1.07,.96],['zebra',-7.6,-13.8,1.35,.72],
+ ['thomsons-gazelle',2.2,-17,-1.14,1],['thomsons-gazelle',3.7,-18,1.8,.84],
+ ['african-elephant',-18,2,2.62,.95],['zebra',7,9,-1.7,1],['giraffe',-5,19,2.6,.9]
+];
+const herd=new Set(cast.map(row=>row[0]));
+export function populate(group) {
+  const others=[];
+  (async()=>{
+    for(const [id,x,z,yaw,scale] of cast){
+      try {
+        const model=await animal(id,scale);
+        model.stand(x,z,yaw);
+        group.add(model.parent);
+        others.push(model);
+      } catch { /* A missing background animal cannot block a visit. */ }
+    }
+  })();
+  return {others,update(t){
+    for(let i=0;i<others.length;i++){
+      others[i].rig.update(t*(.8+i*.032)+i*6.88,0);
+    }
+  }};
+}

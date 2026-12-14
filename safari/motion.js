@@ -1,0 +1,396 @@
+// Runtime rigs for the 35 meshes in the Sunset Safari collection.
+// Mesh-local landmarks are measured in units of standing height, with +Z
+// forward and Y=0 at ground. The clips are illustrative, not motion capture.
+import * as T from '../vendor/three.module.min.js';
+
+const {smoothstep, clamp} = T.MathUtils;
+const TAU = 2*Math.PI;
+const {sin,cos,abs} = Math;
+
+// Cycle length, time, low limb partition height, shoulder and hip landmarks.
+// Each landmark is [body Z, body Y, knee Z, knee Y, ankle Z, ankle Y,
+// optional side-to-side bias of ankle Z, optional X midline].
+const gait = {
+  zebra:[.63,1.02,.36, [.23,.62,.21,.27,.21,.075],[-.35,.65,-.43,.29,-.41,.075]],
+  cheetah:[.69,.96,.40,[.43,.66,.43,.30,.41,.085],[-.06,.69,-.19,.27,-.18,.085]],
+  lion:[.62,1.19,.33,[.27,.65,.28,.27,.29,.09,-.036],[-.44,.66,-.54,.23,-.53,.09,-.08]],
+  'thomsons-gazelle':[.51,.88,.37,[.07,.54,.05,.27,.047,.04,0,.02],[-.19,.575,-.31,.28,-.327,.04,0,.02]],
+  'african-buffalo':[.62,1.38,.31,[.18,.68,.17,.27,.18,.09,-.069],[-.61,.72,-.76,.32,-.75,.09,-.091]],
+  'bat-eared-fox':[.53,.76,.31,[.18,.51,.228,.24,.29,.052,0,-.11],[-.27,.51,-.39,.20,-.39,.052,0,-.10]],
+  'common-warthog':[.62,.93,.31,[.17,.63,.20,.24,.22,.07],[-.5,.64,-.64,.29,-.56,.07]],
+  'spotted-hyena':[.58,.91,.33,[.29,.62,.30,.27,.34,.07],[-.31,.59,-.45,.21,-.35,.07]],
+  'african-elephant':[.47,1.64,.31,[.16,.63,.17,.30,.18,.08],[-.31,.60,-.33,.27,-.33,.08]],
+  hippopotamus:[.38,1.15,.185,[.23,.415,.20,.19,.26,.067],[-.74,.43,-.84,.18,-.8,.067]]
+};
+
+// Base of neck, approximate skull pivot and tail base.
+const body = {
+  zebra:[.25,.66,.455,.82,-.46,.69],
+  cheetah:[.39,.69,.555,.88,-.19,.77],
+  lion:[.22,.66,.56,.8,-.5,.704],
+  'thomsons-gazelle':[.129,.56,.21,.8,-.34,.618],
+  'african-buffalo':[.35,.71,.586,.805,-.73,.89],
+  'bat-eared-fox':[.2,.59,.396,.776,-.397,.52],
+  'common-warthog':[.23,.71,.48,.60,-.675,.797],
+  'spotted-hyena':[.32,.68,.51,.78,-.46,.685],
+  'african-elephant':[.18,.75,.327,.825,-.48,.686],
+  hippopotamus:[.47,.69,.764,.79,-.99,.82],
+  giraffe:[.115,.58,.249,.9,-.226,.525],
+  aardvark:[.46,.64,.747,.57,-.47,.578],
+  'banded-mongoose':[.92,.72,1.25,.78,-1.14,.68],
+  'cape-porcupine':[.44,.64,.68,.617,-.775,.37],
+  'naked-mole-rat':[.636,.60,.918,.714,-.96,.472],
+  'striped-grass-mouse':[.54,.62,.92,.648,-.378,.307],
+  'nile-monitor':[.81,.55,1.385,.83,-.08,.336],
+  'vervet-monkey':[.6,.726,.91,.796,-.622,.727],
+  'olive-baboon':[.32,.696,.479,.823,-.41,.696],
+  meerkat:[.015,.677,.054,.822,-.027,.286],
+  'south-african-springhare':[.285,.573,.447,.664,-.13,.283],
+  'lamarcks-dung-beetle':[.22,.67,.473,.58],
+  'desert-locust':[.59,.46,.887,.513],
+  'mound-building-termite':[.54,.44,.97,.443]
+};
+const birds = {
+  'common-ostrich':[.111,.50,.196,.91],
+  'grey-crowned-crane':[.068,.46,.15,.852],
+  'helmeted-guineafowl':[.179,.582,.369,.811],
+  'lilac-breasted-roller':[.332,.574,.486,.791],
+  'red-billed-oxpecker':[.218,.493,.362,.807],
+  'southern-ground-hornbill':[.223,.59,.316,.841],
+  'white-backed-vulture':[.19,.632,.28,.82],
+  'marabou-stork':[.064,.585,.057,.861],
+  secretarybird:[.128,.566,.245,.824]
+};
+
+// Connected components below the belly separate paws from nearby tails,
+// tusks and manes. Weld UV splits for classification only.
+function findLimbs(geo, xyz, cut, fore, hind, fox){
+  const n=xyz.length, weld=new Uint32Array(n), parents=new Uint32Array(n), seen=new Map();
+  function find(i){
+    while(parents[i]!==i) i=parents[i]=parents[parents[i]];
+    return i;
+  }
+  const q=x=>Math.round(x*100000);
+  for(let i=0;i<n;i++){
+    weld[i]=parents[i]=i;
+    const [x,y,z]=xyz[i];
+    if(y>cut+.35) continue;
+    const key=q(x)+','+q(y)+','+q(z);
+    if(seen.has(key)) weld[i]=parents[i]=seen.get(key);
+    else seen.set(key,i);
+  }
+  const idx=geo.index.array;
+  for(let i=0;i<idx.length;i+=3) for(let j=0;j<3;j++){
+    const a=idx[i+j], b=idx[i+(j+1)%3];
+    if(xyz[a][1]<cut && xyz[b][1]<cut) parents[find(a)]=find(b);
+  }
+  const feet=new Map();
+  for(let i=0;i<n;i++){
+    const [x,y,z]=xyz[i];
+    if(y>.049) continue;
+    const f=z>(fore[4]+hind[4])*.5;
+    const leg=f?fore:hind;
+    const side=x>(leg[7]||0)?1:-1;
+    if(abs(z-leg[4]-side*(leg[6]||0))>.19) continue;
+    feet.set(find(i),(f?0:2)+(side>0?0:1));
+  }
+  // Grow the measured foot regions over the actual triangle surface.
+  // A short geodesic falloff around each shoulder prevents the belly,
+  // tail or opposite leg from following the motion of a nearby joint.
+  const score=new Float32Array(4*n), edges=new Float32Array(idx.length);
+  for(let i=0;i<n;i++){
+    const [x,y,z]=xyz[i];
+    let tag=feet.get(find(i));
+    if(tag===undefined) continue;
+    if(fox && z>0) tag=x>-.094?0:1;
+    score[4*weld[i]+tag]=1;
+  }
+  for(let i=0;i<idx.length;i++){
+    const [x,y,z]=xyz[idx[i]];
+    const [a,b,c]=xyz[idx[i%3===2?i-2:i+1]];
+    edges[i]=Math.hypot(x-a,y-b,z-c)/.235;
+  }
+  for(let k=0;k<9;k++){
+    let moved=false;
+    for(let j=0;j<idx.length;j++){
+      const i=k%2?idx.length-1-j:j;
+      const a=weld[idx[i]]*4, b=weld[idx[i%3===2?i-2:i+1]]*4;
+      for(let l=0;l<4;l++){
+        const gap=score[a+l]-score[b+l];
+        if(gap>edges[i]+1e-5){score[b+l]=score[a+l]-edges[i]; moved=true;}
+        if(-gap>edges[i]+1e-5){score[a+l]=score[b+l]-edges[i]; moved=true;}
+      }
+    }
+    if(!moved) break;
+  }
+  return i=>{
+    const base=weld[i]*4;
+    let best=0, second=0, tag;
+    for(let k=0;k<4;k++){
+      const w=score[base+k];
+      if(w>best){second=best;best=w;tag=k;}
+      else if(w>second) second=w;
+    }
+    return [tag,smoothstep(best,0,.98)*(1-.84*smoothstep(second,0,.6))];
+  };
+}
+
+// The source gazelle's two hocks each branch into two hooves. Fold the
+// superfluous branches into their respective hocks on the private copy.
+function repairGazelle(geo,xyz,H,origin){
+  const pos=geo.attributes.position;
+  xyz.forEach(([x,y,z],i)=>{
+    if(y<.253 && z<-.14 && z>-.276-y*.133){
+      const X=x>.02?.066:-.024;
+      xyz[i]=[X,.274,-.318];
+      pos.setXYZ(i,X*H+origin.x,.274*H+origin.y,-.318*H+origin.z);
+    }
+  });
+}
+
+// Solve rotations and joint offsets from a planted paw trajectory. In
+// stance, paw speed cancels forward travel. On recovery, the wrist folds
+// forwards and the hock folds backwards. Lift and landing have zero slope.
+function step(leg, cycle, stride, amount, H, bob){
+  const {upper,knee,foot,front,side,mark}=leg;
+  const [z0,y0,kz,ky,az,ay,offset=0]=mark;
+  const phase=(cycle+(front ? .76 : 0)+(side>0 ? .5 : 0))%1;
+  const contact=.62;
+  const u=clamp((phase-contact)/(1-contact),0,1);
+  const travel=(contact*.5-phase+u*u*(3-2*u))*stride;
+  const swing=sin(u*Math.PI)**2;
+  const footZ=az+side*offset+amount*(travel-side*offset*.83);
+  const footY=ay+amount*.106*stride*swing;
+  const fraction=(y0-ky)/(y0-ay);
+  const kneeZ=kz+side*offset*.5+(footZ-az-side*offset)*fraction+
+    amount*stride*swing*(front ? .133 : -.117);
+  const kneeY=ky+bob*(1-fraction)+(footY-ay)*fraction;
+  const restKneeZ=kz+side*offset*.5, restFootZ=az+side*offset;
+  const alpha=Math.atan2(restKneeZ-z0,y0-ky)-Math.atan2(kneeZ-z0,y0+bob-kneeY);
+  const beta=Math.atan2(restFootZ-restKneeZ,ky-ay)-Math.atan2(footZ-kneeZ,kneeY-footY);
+  upper.rotation.x=alpha;
+  knee.rotation.x=beta-alpha;
+  foot.rotation.x=-beta+amount*.21*swing*cos(u*Math.PI);
+  function offsetBone(bone, angle, dy, dz){
+    bone.position.y=H*(cos(angle)*dy+sin(angle)*dz);
+    bone.position.z=H*(cos(angle)*dz-sin(angle)*dy);
+  }
+  offsetBone(knee,alpha,kneeY-y0-bob,kneeZ-z0);
+  offsetBone(foot,beta,footY-kneeY,footZ-kneeZ);
+}
+
+// Some triangles on the elephant's flanks face into its body. Match their
+// winding to the rest of the skin, including one reversed patch of normals.
+// Work on the private render geometry, leaving the original GLB untouched.
+function repairFlanks(geometry){
+  const {position,normal}=geometry.attributes;
+  if(!normal || !geometry.index)return;
+  const indices=geometry.index.array;
+  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    if(Math.abs(x)>.14 && y>.05 && y<.20 && z>-.18 && z<.02 && x*normal.getX(i)<-.1){
+      a.fromBufferAttribute(normal,i).negate();
+      normal.setXYZ(i,a.x,a.y,a.z);
+    }
+  }
+  for(let i=0;i<indices.length;i+=3){
+    const p=indices[i],q=indices[i+1],r=indices[i+2];
+    a.fromBufferAttribute(position,p);
+    b.fromBufferAttribute(position,q);
+    c.fromBufferAttribute(position,r);
+    const side=(a.x+b.x+c.x)/3;
+    const y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3;
+    if(Math.abs(side)<.085||y<.045||y>.28||z<-.40||z>.14)continue;
+    if(b.sub(a).cross(c.sub(a)).x*side<0){
+      indices[i+1]=r;indices[i+2]=q;
+    }
+  }
+}
+
+export function rigAnimal(root,id){
+  const original=root.getObjectByProperty('isMesh',true);
+  const idle={stride:0,period:1,heading:0,update(){}};
+  if(!original || original.isSkinnedMesh) return idle;
+  const winged=id==='african-monarch'||id==='mopane-emperor-moth';
+  const bird=Boolean(birds[id]);
+  const data=body[id]||birds[id];
+  if(!data&&!winged) return idle;
+  const geo=original.geometry.clone();
+  if(id==='african-elephant') repairFlanks(geo);
+  if(id==='african-monarch') geo.rotateX(Math.PI/2);
+  if(id==='bat-eared-fox') geo.rotateY(.419);
+  geo.computeBoundingBox();
+  const bounds=geo.boundingBox, H=bounds.max.y-bounds.min.y;
+  const origin=bounds.getCenter(new T.Vector3());
+  origin.y=bounds.min.y;
+  const position=geo.attributes.position;
+  const xyz=Array.from({length:position.count},(_,i)=>[
+    (position.getX(i)-origin.x)/H,(position.getY(i)-origin.y)/H,(position.getZ(i)-origin.z)/H
+  ]);
+  if(id==='thomsons-gazelle') repairGazelle(geo,xyz,H,origin);
+  const skin=new T.SkinnedMesh(geo,original.material);
+  skin.name=original.name;
+  skin.castShadow=original.castShadow;
+  skin.receiveShadow=original.receiveShadow;
+  skin.userData=original.userData;
+  skin.boundingBox=bounds.clone();
+  geo.computeBoundingSphere();
+  skin.boundingSphere=geo.boundingSphere.clone();
+  skin.boundingSphere.radius*=1.3;
+  const bones=[];
+  const joint=(name,parent,z,y,x=0)=>{
+    const b=new T.Bone();
+    b.name=name;
+    b.slot=bones.length;
+    const pivot=new T.Vector3(x,y,z).multiplyScalar(H).add(origin);
+    b.position.copy(pivot);
+    if(parent) b.position.sub(parent.pivot);
+    b.pivot=pivot;
+    bones.push(b);
+    (parent||skin).add(b);
+    return b;
+  };
+  const spine=joint('spine',null,0,.55);
+  const jointIndices=new Uint16Array(xyz.length*4);
+  const weights=new Float32Array(xyz.length*4);
+  function weight(i,a,t=1,b=spine,portion=1){
+    const j=i*4;
+    jointIndices[j]=a.slot; jointIndices[j+1]=b.slot;
+    weights[j]=t*portion; weights[j+1]=(1-t)*portion; weights[j+2]=1-portion;
+  }
+  const [stride=0,period=1,cut,fore,hind]=gait[id]||[];
+  const legs=[];
+  const isElephant=id==='african-elephant';
+  let neck,head,tail,tip,trunk,trunkEnd,left,right,ears;
+  if(winged){
+    left=joint('left wing',spine,0,.5,.28);
+    right=joint('right wing',spine,0,.5,-.28);
+    xyz.forEach(([x],i)=>weight(i,x>0?left:right,smoothstep(abs(x),.23,.51)));
+  }else{
+    const [nz,ny,hz,hy,tz,ty]=data;
+    neck=joint('neck',spine,nz,ny);
+    head=joint('head',neck,hz,hy);
+    if(tz!==undefined){
+      tail=joint('tail',spine,tz,ty);
+      tip=joint('tail end',tail,tz-.14,ty-.24);
+    }
+    if(isElephant){
+      trunk=joint('trunk',head,.47,.61);
+      trunkEnd=joint('trunk end',trunk,.465,.36);
+    }
+    if(isElephant || id==='zebra' || id==='bat-eared-fox'){
+      ears=[-1,1].map(side=>{
+        const [z,y,x]=isElephant?[.256,.83,side*.104]:
+          id==='zebra'?[.495,.89,side*.041]:[.52+.081*side,.821,.115+side*.045];
+        return joint(side>0?'left ear':'right ear',head,z,y,x);
+      });
+    }
+    const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
+    if(stride) for(const front of [true,false]) for(const side of [1,-1]){
+      const mark=front?fore:hind;
+      const [base,y,kz,ky,az,ay,bias=0,mid=0]=mark;
+      const x=mid+side*.09;
+      const label=(front?'fore':'hind')+(side>0?' left':' right');
+      const upper=joint(label,spine,base,y,x);
+      const knee=joint(label+' joint',upper,kz+side*bias*.5,ky,x);
+      const foot=joint(label+' foot',knee,az+side*bias,ay,x);
+      legs.push({upper,knee,foot,front,side,mark});
+    }
+    xyz.forEach(([x,y,z],i)=>{
+      const [foot,legMix]=limb?limb(i):[];
+      if(isElephant && z>.292 && y<.701){
+        const influence=smoothstep(z,.294,.403);
+        if(y<.48) weight(i,trunkEnd,1-smoothstep(y,.295,.427),trunk,influence);
+        else weight(i,trunk,1-smoothstep(y,.525,.677),head,influence);
+        return;
+      }
+      let tailMix=tail?smoothstep(tz-z,-.028,stride ? .092 : .23):0;
+      if(id==='african-buffalo') tailMix*=1-smoothstep(abs(x),.012,.065);
+      if(!stride && y<.37) tailMix*=smoothstep(y,.018,.36);
+      if(!legMix && tailMix>0){
+        const w=smoothstep((tz-z)+(ty-y),.22,.48);
+        weight(i,tip,w,tail,tailMix);
+        return;
+      }
+      if(legMix>0){
+        const leg=legs[foot];
+        const {mark,upper,knee}=leg;
+        const ky=mark[3], ay=mark[5];
+        if(y<(ay+ky)*.5) weight(i,leg.foot,1-smoothstep(y,ay-.012,ay+.055),knee,legMix);
+        else weight(i,knee,1-smoothstep(y,ky-.042,ky+.066),upper,legMix);
+        return;
+      }
+      const neckBlend=bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):
+        smoothstep(z+.19*(y-ny),nz-.077,nz+.14);
+      const skull=bird?smoothstep(y,hy-.052,hy+.056):smoothstep(z,hz-.07,hz+.074);
+      weight(i,head,skull,neck,neckBlend);
+      if(ears){
+        const amount=isElephant?smoothstep(abs(x),.127,.221)*smoothstep(y,.604,.715)*smoothstep(z,.09,.19)
+          :id==='zebra'?smoothstep(y,.886,.94)*smoothstep(abs(x),.026,.05)*smoothstep(z,.41,.48)
+          :smoothstep(y,.82,.91);
+        if(amount>0){
+          const ear=ears[Number(id==='bat-eared-fox'?z>.53:x>0)];
+          const j=i*4;
+          jointIndices[j+3]=ear.slot;
+          weights[j+3]=amount;
+          for(let k=0;k<3;k++) weights[j+k]*=1-amount;
+        }
+      }
+    });
+  }
+
+  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(jointIndices,4));
+  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  skin.bind(new T.Skeleton(bones));
+  original.parent.add(skin);
+  original.removeFromParent();
+  const restY=spine.position.y;
+  function update(t,walkAmount=0){
+    if(winged){
+      const flutter=id==='african-monarch' ? .56 : 1.2;
+      const flap=.23+.75*sin(t*TAU*5.4*flutter)+.12*sin(t*TAU*10.8*flutter);
+      left.rotation.z=flap;
+      right.rotation.z=-flap;
+      return;
+    }
+    const walk=clamp(walkAmount,0,1);
+    const cycle=t/period;
+    const pulse=sin(cycle*TAU*2);
+    const bob=walk*stride*(-.04+.014*pulse);
+    spine.position.y=restY+H*bob;
+    spine.scale.x=1+.009*sin(t*(bird?4.1:2.05));
+    for(const leg of legs) step(leg,cycle,stride,walk,H,bob);
+    const look=sin(.83*t+.5*sin(t*.53));
+    const scan=bird?Math.tanh(4*look)*.41:look*.16;
+    const nod=.05*sin(1.32*t)+.026*sin(.31*t);
+    neck.rotation.y=.34*scan;
+    head.rotation.y=.73*scan+.032*sin(t*2.13);
+    neck.rotation.x=nod+.051*walk*sin(cycle*TAU*2+.88);
+    head.rotation.x=bird ? .1*Math.tanh(4*sin(1.77*t)):.026*cos(1.41*t);
+    if(tail){
+      const flick=sin(t*2.3)*(.101+.135*Math.pow(cos(t*.63),10));
+      tail.rotation.y=flick*.55;
+      tail.rotation.z=flick;
+      tip.rotation.z=.16*sin(t*2.3-.9);
+      tip.rotation.y=.124*sin(t*2.3-.9);
+    }
+    if(ears) for(let n=0;n<ears.length;n++){
+      const side=n?1:-1;
+      const twitch=sin(t*15.7+side)*Math.pow(cos(t*.92+side*.41),18);
+      if(isElephant){
+        ears[n].rotation.y=side*.34*sin(2.54*t+side*.18)*(.55+.45*cos(t*.65));
+      }else {
+        ears[n].rotation.z=side*(.21*twitch+.065*sin(2.21*t+n));
+        ears[n].rotation.x=.096*sin(t*1.73+n)+.32*twitch;
+      }
+    }
+    if(trunk){
+      trunk.rotation.x=.11*sin(t*1.56);
+      trunk.rotation.z=.185*sin(t*1.17);
+      trunkEnd.rotation.x=.22*sin(t*1.56-1.1);
+      trunkEnd.rotation.z=.11*sin(t*1.17-.6);
+    }
+  }
+  return {stride,period,heading:0,update};
+}
