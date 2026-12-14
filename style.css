@@ -1,0 +1,56 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:#175579 url(assets/pacific.webp) center/cover;color:white;font:16px system-ui,sans-serif;--edge:clamp(20px,4vw,76px)}
+#sky,body::after {position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#sky:active {cursor:grabbing}
+body::after {content:'';pointer-events:none;background:linear-gradient(#00203b60,transparent 24%,transparent 48%,#00142896),radial-gradient(ellipse at 0 100%,#001c32ad,transparent 55%);z-index:1}
+header,main,aside {position:fixed;z-index:2}
+header,.brand,.controls,button,aside,.label {display:flex;align-items:center}
+header {top:var(--edge);left:var(--edge);right:var(--edge);justify-content:space-between}
+.brand {font:clamp(22px,2vw,34px) Georgia,serif;letter-spacing:-.045em;gap:10px;text-shadow:0 1px 8px #002c4a44}
+svg {width:21px;height:21px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.brand svg {width:42px;height:auto}
+.controls {gap:10px}
+button {font:600 14px system-ui;color:white;justify-content:center;gap:10px;height:46px;min-width:46px;background:#062d4644;backdrop-filter:blur(12px);border:1px solid #ffffff70;border-radius:50px;cursor:pointer;transition:background .2s}
+button:hover {background:#12446599}
+button:focus-visible {outline:3px solid #ffdb84;outline-offset:4px}
+#audio[aria-pressed=false] .on,#audio[aria-pressed=true] .off {display:none}
+#vr {padding:0 19px}
+main {bottom:10%;left:6%;pointer-events:none}
+main button {pointer-events:auto}
+.label {font-size:12px;letter-spacing:.22em;text-transform:uppercase;font-weight:650;gap:14px;color:#c1fff1}
+i {width:42px;height:1px;background:currentColor}
+h1,h2 {font:normal clamp(70px,8.8vw,160px)/1 Georgia,serif;letter-spacing:-.065em;margin:18px 0}
+h2 {font-size:clamp(38px,4.5vw,72px)}
+p {font-size:clamp(17px,1.48vw,24px);line-height:1.5;margin:0 0 32px;text-wrap:pretty}
+.primary {background:#baf7e7;border:none;color:#082e3a;height:54px;padding:0 26px;font-size:16px}
+.primary:hover {background:white}
+#story {width:min(530px,80vw);padding:26px;background:#001e33c9;border-radius:20px;backdrop-filter:blur(12px)}
+#story p {font-size:18px;margin-bottom:20px}
+#close {font-size:24px;font-weight:400}
+aside {bottom:10%;right:5%;gap:10px;font-size:14px}
+#center {border:0;background:none;backdrop-filter:none}
+#center svg {width:40px;height:40px;stroke-width:1.1}
+dialog {max-width:min(92%,460px);border:0;padding:30px;background:#052c41;color:white;border-radius:24px}
+dialog::backdrop {background:#001d33a6}
+@media(max-width:740px),(max-height:530px){
+  .brand svg {width:28px}
+  .brand,.controls {gap:6px}
+  button {height:40px;min-width:40px}
+  #vr {padding:0 12px;gap:6px;font-size:13px}
+  #full {display:none}
+  main {bottom:6%;width:88%}
+  aside {bottom:6%;font-size:12px;gap:2px;flex-direction:column}
+  h1 {font-size:15vw}
+  #story {width:100%;padding:18px}
+  #story p {font-size:16px}
+  body:has(#story:not([hidden])) aside {display:none}
+  .primary {height:48px;padding:0 18px}
+}
+@media(max-height:530px){
+  h1 {font-size:56px}
+  h2 {font-size:30px;margin:8px 0}
+  p,#story p {font-size:15px;margin-bottom:12px}
+  #story {max-width:560px}
+  header {top:12px}
+}

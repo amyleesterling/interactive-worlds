@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>On the Wing · Other Lives</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="world.js"></script>
+</head>
+<body>
+  <canvas id="sky" aria-label="Drag or use arrow keys to look around the Pacific sky" tabindex="0"></canvas>
+  <header>
+    <div class="brand"><svg viewBox="0 0 52 40" aria-hidden="true"><path d="M1 7Q20 8 27 21Q32 7 51 3Q34 13 28 33Q20 17 1 7Z" fill="currentColor" stroke="none"/><path d="M5 17Q17 20 23 30M37 21L46 13"/></svg>Other Lives</div>
+    <div class="controls">
+      <button id="audio" aria-label="Enable sound and narration" aria-pressed="false" title="Sound and narration"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 10L21 15M16 15L21 10"/><path class="on" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+      <button id="vr"><svg viewBox="0 0 24 24"><path d="M2 8Q2 6 5 6H19Q22 6 22 8V16Q22 19 18 18H16L13 15H11L8 18H5Q2 18 2 16Z"/><circle cx="7" cy="11.5" r="1.5"/><circle cx="17" cy="11.5" r="1.5"/></svg>Enter VR</button>
+    </div>
+  </header>
+  <main>
+    <section id="intro">
+      <div class="label"><i></i> Pacific skies</div>
+      <h1>On the Wing</h1>
+      <p>Fly alongside the red-tailed tropicbird.</p>
+      <button class="primary" id="start"><svg viewBox="0 0 24 24"><path d="M7 4L20 12L7 20Z" fill="currentColor"/></svg>Start flight</button>
+    </section>
+    <section id="story" hidden>
+      <div aria-live="polite"><div class="label" id="step"></div><h2 id="title"></h2><p id="caption"></p></div>
+      <div class="controls"><button id="back" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5L4 12L11 19"/></svg></button><button id="next" class="primary"></button><button id="close" aria-label="Leave flight">×</button></div>
+    </section>
+  </main>
+  <aside><button id="center" aria-label="Recenter view" title="Recenter view"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 2V5M20 35V38M2 20H5M35 20H38"/><g id="needle"><path d="M20 8L25 26L20 23L15 26Z" fill="white"/></g></svg></button>Drag to explore</aside>
+  <dialog><h2>Enter VR</h2><p id="help"></p><form method="dialog"><button class="primary">Got it</button></form></dialog>
+  <noscript>Enable JavaScript for the interactive flight.</noscript>
+</body>
+</html>

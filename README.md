@@ -2,7 +2,7 @@
 
 An interactive natural history series for the web and VR. The first field trip starts **in the sky**.
 
-![Pacific coast panorama from On the Wing](assets/pacific.webp)
+![On the Wing in a desktop browser](docs/preview.jpg)
 
 ## On the Wing
 
