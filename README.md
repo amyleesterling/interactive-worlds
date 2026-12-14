@@ -43,3 +43,5 @@ Drag to look around the parked jeep. Pinch or scroll to zoom. Tap a nearby anima
 In a compatible headset browser, open the full page over HTTPS and choose **Enter VR**. Look down toward the dashboard and aim at a control. Select with a trigger or an available system pinch. Selecting away from the dashboard advances to the next species. Physical headset validation is pending.
 
 The sky and distant landscape use generated panoramas. The ground, grass, acacias, jeep and animals are geometry. The herd around the jeep stays in view while the featured animal changes. Ten species have walking cycles. The others have smaller movements appropriate to the available meshes. The rigs are created at load time in [motion.js](safari/motion.js). The original files are unchanged. See [credits and limits](safari/credits.html) and [species references](safari/species.js).
+
+[How to build a photorealistic safari scene](docs/SAFARI.md)
