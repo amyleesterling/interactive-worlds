@@ -5,7 +5,8 @@ import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 // The seat can travel and turn in world space without moving either grab point.
 const wheel = new T.Vector3(-.08,-.36,-.45);
 const lever = new T.Vector3(.21,-.37,-.31);
-const radius=.164, tilt=-.64, travel=.134, maxTurn=.83;
+const radius=.164, tilt=-.64, travel=.134, reverseTravel=.09, maxTurn=.83;
+const pushDeadZone=.008, pullDeadZone=.03;
 const {clamp}=T.MathUtils;
 const pi=Math.PI;
 const rubber=0x24221f, leather=0x7e4827, paint=0x474934, alloy=0xb5b2a1, brass=0xdea855;
@@ -100,7 +101,7 @@ function makeThrottle(group){
     add(new T.TorusGeometry(j?.0385:.04,.0013,6,32).rotateY(pi/2),brass,.012*j,length);
   finish();
   const indicator=band(leverArm,new T.TorusGeometry(.039,.0038,8,32).rotateX(pi/2),0,length-.011,0);
-  return {leverArm,indicator,angle:Math.atan2(offset,rise)};
+  return {leverArm,indicator,offset,length};
 }
 
 function hint(group,heading,action,w,x,y,z){
@@ -155,9 +156,10 @@ export function createControls(seat){
   group.visible=false;
   seat.add(group);
   const {axis,rim,indicator:left}=makeWheel(group);
-  const {leverArm,angle,indicator:right}=makeThrottle(group);
+  const {leverArm,offset,length,indicator:right}=makeThrottle(group);
   const direction=hint(group,'LEFT   /   STEER','Pinch rim & turn',.147,-.08,-.303,-.398);
-  const power=hint(group,'RIGHT   /   DRIVE','Pinch & push',.14,.22,-.296,-.394);
+  const power=hint(group,'RIGHT   /   PINCH','Push · Pull to reverse',.179,.22,-.296,-.394);
+  const backing=hint(group,'REVERSE','Release to brake',.153,.22,-.296,-.394);
   const tips=markers(group);
   const hands=new Map();
   const point=new T.Vector3(), local=new T.Vector3();
@@ -166,12 +168,15 @@ export function createControls(seat){
 
   function move(steering,throttle){
     rim.rotation.z=-clamp(steering,-1,1)*maxTurn;
-    leverArm.rotation.x=angle*(1-2*clamp(throttle,0,1));
+    // Convert displacement into a hinge angle so the handle follows the
+    // hand along the shorter pull stroke as well as the full push stroke.
+    const stroke=throttle<0?reverseTravel:travel;
+    leverArm.rotation.x=Math.asin((offset-stroke*clamp(throttle,-1,1))/length);
   }
   function clear(){
     hands.clear();
     tips.clear();
-    direction.visible=power.visible=false;
+    direction.visible=power.visible=backing.visible=false;
     left.material.color.setHex(ivory);
     right.material.color.setHex(ivory);
     grace=0;
@@ -186,7 +191,7 @@ export function createControls(seat){
     if(hands.size)clear();
     // In the narrower flat-screen field of view keep the rim below the road.
     group.position.y=-.065;
-    direction.visible=power.visible=false;
+    direction.visible=power.visible=backing.visible=false;
     move(steering,throttle);
   }
   function update(frame,space,enabled,dt){
@@ -251,9 +256,13 @@ export function createControls(seat){
         steering=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))/maxTurn,-1,1);
         steeringHeld=true;
       }else if(h.held==='lever'){
+        // Each fresh grip defines neutral. Leave a wider dead zone behind it
+        // so drawing the hand back to slow down won't engage reverse by accident.
+        const push=h.startZ-point.z;
         if(Math.hypot(point.x-lever.x,point.y-lever.y)>.16 ||
-           point.z<lever.z-.30 || point.z>lever.z+.16)lost=true;
-        throttle=clamp((h.startZ-point.z-.008)/(travel-.008),0,1);
+           push>.30 || push<-.16)lost=true;
+        throttle=push<0 ? clamp((push+pullDeadZone)/(reverseTravel-pullDeadZone),-1,0)
+                        : clamp((push-pushDeadZone)/(travel-pushDeadZone),0,1);
         throttleHeld=true;
       }
       if(nearWheel)leftColor=amber;
@@ -272,6 +281,7 @@ export function createControls(seat){
     }
     direction.visible=!steeringHeld;
     power.visible=!throttleHeld;
+    backing.visible=throttle<0;
     left.material.color.setHex(steeringHeld?mint:leftColor);
     right.material.color.setHex(throttleHeld?mint:rightColor);
     move(steering,throttle);

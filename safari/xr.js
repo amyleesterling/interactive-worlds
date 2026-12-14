@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {wingInput} from '../wing-input.js';
+import {drawMap} from './map.js';
 import {roster} from './roster.js';
 import {species} from './species.js';
 
@@ -17,6 +18,16 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   mount.visible=false;
   seat.add(mount);
   const sheets={};
+  // A small map at the passenger side of the dash. Never lock it to the head.
+  const compass=document.createElement('canvas');
+  compass.width=compass.height=256;
+  const mapTexture=new T.CanvasTexture(compass);
+  mapTexture.colorSpace=T.SRGBColorSpace;
+  const locator=new T.Mesh(new T.PlaneGeometry(.39,.39),new T.MeshBasicMaterial({map:mapTexture,...overlay}));
+  locator.position.set(1.32,-.43,-1.32);
+  locator.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),locator.position.clone().normalize().negate());
+  locator.visible=false;locator.renderOrder=28;seat.add(locator);
+  let lastMap=-Infinity,drivingHint='';
   function sheet(id,width,height,meters,x,y,z){
     const canvas=document.createElement('canvas');
     canvas.width=width; canvas.height=height;
@@ -101,12 +112,12 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   }
   function dashboard(){
     label(loadMessage||tripLabel||item.name,36,53,'bold 40px sans-serif',white,475);
-    const tip=stopped?'Paused · Open Notes to resume':tripLabel?'Grab wheel · Push throttle':'Aim and pinch, or look for 2s';
+    const tip=stopped?'Paused · Open Notes to resume':manualDrive?drivingHint:tripLabel?'Grab wheel · Push throttle':'Aim and pinch, or look for 2s';
     label(tip,1065,53,'30px sans-serif',mint,525,'right');
     button('prev','‹  Previous',24,107,235,92);
     button('notes','Notes',272,107,229,92);
     button('guide','Field guide',514,107,303,92,true);
-    button('next',manualDrive?'Auto-drive':'Next  ›',830,107,246,92);
+    button('next','Next  ›',830,107,246,92);
   }
   function notes(){
     photo(number,28,32,246);
@@ -137,7 +148,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
       button('pause',paused()?'Resume':'Pause',758,444,211,104);
       button('guide','Field guide',984,444,285,104);
     }
-    button('next',manualDrive?'Auto-drive':'Next  ›',1284,444,239,104);
+    button('next','Next  ›',1284,444,239,104);
   }
   function fieldGuide(){
     label('Field guide',46,74,'68px Georgia, serif',white,490);
@@ -270,11 +281,20 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     }
     highlight ||= gaze;
     const trip=options.getTrip?.();
-    const label=trip?.driving?'To '+trip.label:'';
-    const manual=!!(trip?.driving&&trip.manual), frozen=paused();
+    const manual=!!trip?.manual, frozen=paused();
+    const label=manual?(trip.range<22?trip.near+' · '+Math.round(trip.range)+' m':'Open savanna'):trip?.driving?'To '+trip.label:'';
+    locator.visible=manual && view.id==='dash' && Number.isFinite(trip.position?.x);
+    const now=performance.now();
+    if(locator.visible && now-lastMap>100){
+      drawMap(compass,trip.position,options.nearby());
+      mapTexture.needsUpdate=true;
+      lastMap=now;
+    }
+    const hint=manual?(trip.warning?trip.warning+(trip.position?.blockedReverse?' · Go forward':' · Reverse'):
+      (trip.speed<-.04?'Reverse':'Free drive')+' · '+Math.round(Math.abs(trip.speed)*3.6)+' km/h'):'';
     const message=status.textContent;
-    if(previous!==highlight || tripLabel!==label || manualDrive!==manual || stopped!==frozen || loadMessage!==message){
-      tripLabel=label;manualDrive=manual;stopped=frozen;loadMessage=message;
+    if(hint!==drivingHint || previous!==highlight || tripLabel!==label || manualDrive!==manual || stopped!==frozen || loadMessage!==message){
+      drivingHint=hint;tripLabel=label;manualDrive=manual;stopped=frozen;loadMessage=message;
       paint();
     }
     const result=input.update(frame,space,gaze,drawTips);
@@ -290,7 +310,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     input=null;session=null;
     if(view && view.id!=='dash')options.onMenu?.(false);
     if(view)view.plane.visible=false;
-    view=null;mount.visible=false;
+    view=null;mount.visible=locator.visible=false;lastMap=-Infinity;
     blockedUntil=0;controllerPick=null;
     clearPointers();
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);resize();

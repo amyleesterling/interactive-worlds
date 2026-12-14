@@ -81,7 +81,7 @@ for(const reason of ['lost joint','lost hand','menu','blur']){
   });
 }
 
-test('the route moves, brakes on release, resumes automatically and parks at the next animal',()=>{
+test('leave the road, brake, reverse, steer, and request a ride back to the next animal',()=>{
   const world=new Group();
   const drive=createDrive(world);
   function animal(){
@@ -93,25 +93,74 @@ test('the route moves, brakes on release, resumes automatically and parks at the
   }
   const first=animal(), next=animal();
   drive.start(null,first,{instant:true});
-  drive.start(first,next,{manual:true});
+  drive.takeOver();
   let t=0;
   function tick(frames,throttle=0,steering=0){
     let state;
     for(let i=0;i<frames;i++)state=drive.update(.02,t+=.02,first,{vr:true,throttle,steering});
     return state;
   }
-  assert.equal(tick(30).progress,0);
-  assert(tick(85,1,.9).progress>0);
-  const stopped=tick(60);
+  assert.equal(tick(30).speed,0);
+  const beyond=tick(250,1);
+  assert(beyond.z<-25 && Math.abs(beyond.x)<.01 && drive.manual);
+  const stopped=tick(70);
   assert.equal(stopped.speed,0);
-  assert.equal(tick(30).progress,stopped.progress);
-  drive.resume();
-  const end=tick(400);
+  assert.equal(tick(30).z,stopped.z);
+  const reversed=tick(90,-1);
+  assert(reversed.z>stopped.z+3);
+  tick(40);
+  const turned=tick(64,1,.85);
+  assert(turned.heading>.15 && turned.x>.1);
+  const before=tick(50);
+  drive.start(first,next);
+  assert.equal(drive.manual,false);
+  const after=tick(1);
+  assert(Math.hypot(before.x-after.x,before.z-after.z)<.1);
+  const end=tick(1700);
   assert.equal(end.speed,0);
   assert.equal(end.progress,1);
   assert.equal(drive.driving,false);
-  assert(Math.abs(world.position.length()-15)<.01);
+  assert(Math.abs(Math.hypot(end.x-15,end.z)-15)<.01);
   const parked=world.position.clone();
   tick(30,1);
-  assert(world.position.equals(parked),'a new leg needs a deliberate start');
+  assert(world.position.distanceTo(parked)<.001);
+});
+
+import {driveFreely,createReturn,barriers,reserve} from '../safari/navigation.js';
+
+test('a stopped jeep can back away from trees, animals and the edge',()=>{
+  for(const obstacle of [{x:0,z:-6,r:3},{x:0,z:-6,r:3,animal:'lion'},null]){
+    const p={x:0,z:0,heading:0,wheel:0,speed:0,mileage:0};
+    const blocks=obstacle?[obstacle]:[];
+    for(let i=0;i<420;i++)driveFreely(p,.05,1,0,blocks,false);
+    assert.equal(p.speed,0);
+    assert(p.warning);
+    assert(Math.hypot(p.x-reserve.x,p.z)<=80);
+    if(obstacle)assert(p.z>=-3);
+    const z=p.z;
+    for(let i=0;i<25;i++)driveFreely(p,.05,-1,0,blocks,false);
+    assert(p.z>z+1);
+  }
+});
+
+test('the guide finds clear paths from across the reserve',()=>{
+  const blocks=barriers([]);
+  const clear=p=>blocks.every(b=>Math.hypot(b.x-p.x,b.z-p.z)>=b.r-.01);
+  let count=0;
+  for(let i=0;i<52;i++){
+    const p={x:15+78*Math.cos(i*2),z:78*Math.sin(i*2),heading:i};
+    if(!clear(p))continue;
+    const end={x:0,z:0,heading:0};
+    const path=createReturn(p,end,blocks);
+    assert(path);
+    let finished=false;
+    for(let j=0;j<1200&&!finished;j++){
+      finished=path.step(.05,true);
+      assert(clear(p));
+    }
+    assert(finished);
+    assert(Math.hypot(p.x,p.z)<.001);
+    count++;
+  }
+  assert(count>=35);
 });

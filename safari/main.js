@@ -7,6 +7,7 @@ import {headset} from './xr.js';
 
 import {createDrive} from './drive.js';
 import {createControls} from './controls.js';
+import {drawMap} from './map.js';
 import {fieldGuide} from './guide.js';
 
 const $=id=>document.getElementById(id);
@@ -40,15 +41,16 @@ let spin=-1.22, roll=.08;
 let pending=null, manual=false, menu=false, gripping=false, lockThrottle=false, loading=false;
 let stats={};
 const controls=createControls(seat);
-const road=createDrive(park.landscape);
+const road=createDrive(park.landscape,()=>group?.others||[]);
 const notebook=fieldGuide(select);
 let backdrop=scene.background;
 const guide=$('book');
 const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
   select, togglePause:pause, isPaused:()=>frozen, isDrivingGesture:()=>gripping,
-  onMenu(open){menu=open;releaseInputs();},
+  onMenu(open){menu=open;releaseInputs();if(manual)road.brake();},
+  nearby:road.nearby,
   getTrip:()=>({driving:road.driving,manual,speed:stats.speed||0,distance:stats.distance||0,
-    label:pending?species[pending.id].name:''})
+    label:pending?species[pending.id].name:'',warning:stats.warning,near:stats.closest?species[stats.closest.id].name:'',range:stats.range,position:stats})
 });
 const count=n=>String(n).padStart(2,'0');
 function resize(){
@@ -105,7 +107,7 @@ $('fullscreen').onclick=async()=>{
 };
 function setPause(value){
   frozen=value;
-  if(value && manual)releaseInputs();
+  if(value && manual){releaseInputs();road.brake();}
   $('pause').setAttribute('aria-pressed',value);
   $('pause').title=value?'Resume':'Pause';
   $('pause').setAttribute('aria-label',$('pause').title);
@@ -120,12 +122,13 @@ function fit(vr){
 }
 function refresh(){
   const trip=road.driving || manual;
+  $('explore').disabled=!current;
   $('intro').hidden=exploring;
   $('visit').hidden=!exploring||trip;
   $('hint').hidden=exploring;
   $('journey').hidden=!trip;
   $('journey').dataset.manual=String(manual);
-  $('tripTag').textContent=manual?'At the wheel':'On the trail';
+  $('tripTag').textContent=manual?'Free drive':'On the trail';
   const goal=pending?.id || roster[(position+1)%roster.length];
   $('target').textContent=species[goal].name;
   $('inspect').querySelector('span').textContent=focused?'Jeep view':'Close-up';
@@ -143,7 +146,7 @@ function refresh(){
   xr.card(item,position,focused,audio);
 }
 function study(){
-  if(!current||road.driving)return;
+  if(!current||road.driving||manual)return;
   manual=false;
   exploring=true;
   focused=!focused;
@@ -157,7 +160,7 @@ $('begin').onclick=()=>{
   exploring=true;setPause(false);center();refresh();speak();
 };
 function change(delta){
-  if(delta===1 && road.manual){autoDrive();return;}
+  if(delta===1 && manual){autoDrive();return;}
   select(requested+delta);
 }
 function arrived(model){
@@ -173,18 +176,19 @@ function arrived(model){
   if(exploring)speak();
   if(!group)group=populate(park.landscape);
 }
-async function select(n,landing=false,driveByHand=false){
+async function select(n,landing=false){
   const i=(n%roster.length+roster.length)%roster.length;
   if(!landing)exploring=true;
   notebook.close();
-  if(!driveByHand && !landing)setPause(false);
-  if(!loading&&i===position&&current&&!road.driving){
+  if(!landing)setPause(false);
+  if(manual){road.brake();releaseInputs();lockThrottle=true;}
+  if(!manual&&!loading&&i===position&&current&&!road.driving){
     focused=current.height<.48;
     manual=false;
     center();refresh();return;
   }
   if(pending && i===roster.indexOf(pending.id) && !loading){
-    if(!driveByHand)autoDrive();
+    setPause(false);
     return;
   }
   const turn=++busy;
@@ -199,7 +203,7 @@ async function select(n,landing=false,driveByHand=false){
     if(turn!==busy){model.dispose();return;}
     loading=false;
     status.textContent='';
-    manual=driveByHand;
+    manual=false;
     focused=false;
     center();
     if(!current||landing){
@@ -208,13 +212,14 @@ async function select(n,landing=false,driveByHand=false){
     }else{
       window.speechSynthesis?.cancel();
       if(road.driving)road.retarget(model);
-      else road.start(current,model,{...fit(renderer.xr.isPresenting),manual});
+      else road.start(current,model,fit(renderer.xr.isPresenting));
       pending=model;
       refresh();
     }
   }catch(err){
     if(turn!==busy)return;
     console.error(err);
+    manual=road.manual;refresh();
     requested=pending?roster.indexOf(pending.id):position;
     loading=false;
     status.textContent='Could not load '+species[id].name+'. Choose another animal or tap to retry.';
@@ -226,30 +231,34 @@ async function select(n,landing=false,driveByHand=false){
 function takeWheel(){
   if(!current||focused||loading)return;
   setPause(false);
-  manual=exploring=true;
-  if(road.driving)road.takeOver();
-  center();refresh();
+  if(!manual){
+    road.takeOver();
+    notebook.depart();
+    pending=null;
+    requested=position;
+    manual=exploring=true;
+    window.speechSynthesis?.cancel();
+    center();refresh();
+  }
 }
 function autoDrive(){
-  releaseInputs();
-  manual=false;setPause(false);center();
-  if(road.driving){road.resume();refresh();}
-  else select(position+1);
+  releaseInputs();setPause(false);center();
+  if(!loading)select(position+1);
 }
-$('manual').onclick=$('takeWheel').onclick=takeWheel;
+$('explore').onclick=$('manual').onclick=$('takeWheel').onclick=takeWheel;
 $('finishDrive').onclick=autoDrive;
 const held=new Set();
-const keys={w:'gas',a:'turnLeft',d:'turnRight'};
-const arrows={ArrowUp:'gas',ArrowLeft:'turnLeft',ArrowRight:'turnRight'};
+const keys={w:'gas',s:'reverse',a:'turnLeft',d:'turnRight'};
+const arrows={ArrowUp:'gas',ArrowDown:'reverse',ArrowLeft:'turnLeft',ArrowRight:'turnRight'};
 function heldButton(id,active){
-  if(id==='gas' && active && manual && frozen)setPause(false);
+  if((id==='gas'||id==='reverse') && active && manual && frozen)setPause(false);
   if(active)held.add(id);else held.delete(id);
   $(id).classList.toggle('held',active);
 }
 function releaseInputs(){
   for(const id of held)heldButton(id,false);
 }
-for(const id of ['gas','turnLeft','turnRight']){
+for(const id of ['gas','reverse','turnLeft','turnRight']){
   const b=$(id);
   b.onpointerdown=e=>{
     if(e.button!==0)return;
@@ -263,8 +272,12 @@ addEventListener('keyup',e=>{
   const id=keys[e.key.toLowerCase()]||arrows[e.key];
   if(id)heldButton(id,false);
 });
-addEventListener('blur',releaseInputs);
-$('guide').addEventListener('click',releaseInputs);
+function parkNow(){releaseInputs();if(manual)road.brake();}
+addEventListener('blur',parkNow);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)parkNow();});
+$('guide').addEventListener('click',parkNow);
+$('faceAhead').onclick=center;
+
 renderer.xr.addEventListener('sessionstart',()=>{
   exploring=true;
   if(!road.driving)setPause(false);
@@ -275,7 +288,7 @@ renderer.xr.addEventListener('sessionend',()=>{
   menu=gripping=lockThrottle=false;
   releaseInputs();
   if(road.driving)setPause(true);
-  if(road.manual){road.resume();manual=false;}
+  if(manual)road.brake();
   center();refresh();
 });
 
@@ -319,6 +332,7 @@ canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001));};
 addEventListener('keydown',e=>{
   if(guide.open||renderer.xr.isPresenting)return;
   if(e.repeat && arrows[e.key]){e.preventDefault();return;}
+  if(manual && e.code==='Space'){e.preventDefault();parkNow();return;}
   const id=keys[e.key.toLowerCase()]||(manual&&arrows[e.key]);
   if(id && !focused && !e.altKey && !e.ctrlKey && !e.metaKey){
     if(e.repeat){e.preventDefault();return;}
@@ -326,8 +340,7 @@ addEventListener('keydown',e=>{
     if(manual)heldButton(id,true);
   }else if(e.key==='Escape' && manual){
     releaseInputs();
-    if(road.driving){setPause(true);road.resume();}
-    manual=false;center();refresh();
+    road.brake();center();
   }else if(e.key==='ArrowRight')change(1);
   else if(e.key==='ArrowLeft')change(-1);
   else if(e.key==='ArrowUp')scale(1.1);
@@ -341,14 +354,24 @@ addEventListener('keydown',e=>{
   e.preventDefault();
 });
 const initial=roster.indexOf(location.hash.slice(1));
-select(Math.max(0,initial),initial<0);
+const freeStart=new URLSearchParams(location.search).get('drive')==='free' && initial<0;
+select(Math.max(0,initial),initial<0).then(()=>{if(freeStart)takeWheel();});
 
 function dashboard(){
-  const speed=Math.round((stats.speed||0)*3.6);
-  const remaining=road.driving?Math.ceil(stats.distance||0):16;
-  const text=speed+' km/h · '+remaining+' m';
+  const speed=Math.round(Math.abs(stats.speed||0)*3.6);
+  const remaining=road.driving?Math.ceil(stats.distance||0):0;
+  const direction=stats.speed<-.04?'R · ':'';
+  const text=direction+speed+' km/h · '+(manual?Math.floor(stats.mileage||0):remaining)+' m';
   if($('odometer').textContent!==text)$('odometer').textContent=text;
+  $('routeMeter').hidden=manual;
   $('routeMeter').value=road.driving?stats.progress||0:0;
+  if(manual){
+    const near=stats.closest;
+    const label=stats.warning?stats.warning+' · '+(stats.blockedReverse?'Go forward':'Reverse'):
+      near && stats.range<22?species[near.id].name+' · '+Math.round(stats.range)+' m':'Open savanna';
+    if($('target').textContent!==label)$('target').textContent=label;
+    drawMap($('locator'),stats,road.nearby());
+  }
 }
 function encounter(dt,vr,axes){
   const {parent,display,pool,extent,height,rig}=current;
@@ -366,11 +389,9 @@ function encounter(dt,vr,axes){
     rig.update(t,0);
     return;
   }
-  if(axes.throttle<.035)lockThrottle=false;
-  if(axes.throttle>.055&&!lockThrottle&&!loading&&!frozen&&!menu){
-    if(!road.driving)select(position+1,false,true);
-    else if(!manual)takeWheel();
-  }
+  if(Math.abs(axes.throttle)<.035)lockThrottle=false;
+  if(Math.abs(axes.throttle)>.055&&!lockThrottle&&!loading&&!frozen&&!menu&&!manual)takeWheel();
+  if(lockThrottle||loading)axes.throttle=0;
   stats=road.update(dt,t,current,{...fit(vr),...axes});
   if(stats.arrived){
     lockThrottle=true;
@@ -378,11 +399,11 @@ function encounter(dt,vr,axes){
     arrived(pending);
     if(focused){encounter(0,vr,axes);return;}
   }
+  if(manual && stats.closest && stats.range<12)notebook.record(stats.closest.id);
   if(!vr){
     if(auto){
-      const pullIn=manual?(road.driving?T.MathUtils.smoothstep(stats.progress,.65,1):0):1;
-      azimuth=T.MathUtils.lerp(-.08,stats.yaw,pullIn);
-      tilt=T.MathUtils.lerp(-.28,stats.pitch,pullIn);
+      azimuth=manual?0:stats.yaw;
+      tilt=manual?(camera.aspect<1?-.20:-.15):stats.pitch;
     }
     if(manual||road.driving)dashboard();
   }
@@ -403,9 +424,10 @@ renderer.setAnimationLoop((now,frame)=>{
     gripping=axes.active;
     xr.update(frame);
     if(!active&&road.driving)setPause(true);
+    if(!active&&manual)road.brake();
   }else if(manual){
     axes.steering=Number(held.has('turnRight'))-Number(held.has('turnLeft'));
-    axes.throttle=Number(held.has('gas'));
+    axes.throttle=Number(held.has('gas'))-Number(held.has('reverse'));
     controls.pose(axes.steering,axes.throttle);
   }
   const dt=frozen||guide.open||menu?0:delta;
@@ -413,7 +435,7 @@ renderer.setAnimationLoop((now,frame)=>{
   if(current)encounter(dt,vr,axes);
   park.field.visible=!focused;
   scene.background=focused?(vr?studioVR:light):backdrop;
-  if(!focused){park.update(t);group?.update(t);}
+  if(!focused){park.update(t);group?.update(t,stats);}
   if(!vr){
     camera.position.set(0,0,0);
     camera.rotation.set(focused?0:tilt,focused?0:azimuth,0,'YXZ');

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { treeShadows } from './trees.js';
+import { treeShadows, pool, kopjes } from './trees.js';
 
 const {sin, cos, abs, hypot, PI, floor} = Math;
 const {lerp, smoothstep, clamp} = T.MathUtils;
@@ -15,17 +15,23 @@ function noise(x, z) {
   return lerp(lerp(hash(i,j), hash(i+1,j), u), lerp(hash(i,j+1), hash(i+1,j+1), u), v);
 }
 
-// Local metres. The jeep follows the inside of this continuous loop. A
-// little drift in the wheel ruts loosens the curve without a join at 2π.
+// The guided route leaves a pair of tyre tracks through the grass.
 const ring = 15;
+const waterline=-.28;
+const shore=(x,z)=>hypot(x-pool.x,z-pool.z)+.52*sin(.8*x+.33*z)+.29*cos(1.21*z-.43*x);
 function path(x,z) {
   return hypot(x-ring,z)-ring + .11*sin(.45*z+.28*x)+.07*sin(1.28*z-.85*x);
 }
 export function ground(x,z) {
   const d = hypot(x-ring,z);
-  return .011*(noise(x*1.1,z*1.1)-.5)
+  const y=.011*(noise(x*1.1,z*1.1)-.5)
     + smoothstep(d,28,45)*((noise(x*.09,z*.09)-.45)*.39+.15*(noise(x*.26,z*.26)-.5))
-    + smoothstep(d,31,61)*1.4*(noise(x*.033,z*.033)-.46);
+    + smoothstep(d,31,61)*1.65*(noise(x*.033,z*.033)-.46)
+    + smoothstep(d,81,94)*(1.1+noise(x*.055,z*.055)*1.5);
+  if(abs(x-pool.x)>19 || abs(z-pool.z)>19) return y;
+  const r=shore(x,z);
+  const bank=waterline+.58*(smoothstep(r,5,12)-.5);
+  return lerp(bank,y,smoothstep(r,11,18));
 }
 
 // Correlated density, moisture and length. A grass clump gets the same
@@ -36,7 +42,8 @@ function patch(x,z) {
   const c = noise(x*2.1, z*2.1);
   const density = unit(1.5*a + .84*b + .61*c - .82);
   const green = unit(1.36*noise(x*.45, z*.42) + .59*b + .38*a - .79);
-  return [density,green];
+  const oasis = 1-smoothstep(hypot(x-pool.x,z-pool.z),10,19);
+  return [density,unit(green+oasis*.42)];
 }
 
 // Normalized response to dawn light. The distant grass merges into the
@@ -44,7 +51,7 @@ function patch(x,z) {
 const lightShader = `
   uniform sampler2D canopy;
   float sunlight(vec2 p) {
-    return texture2D(canopy, (p-vec2(${ring}.,0.))/128.+.5).r;
+    return texture2D(canopy, (p-vec2(${ring}.,0.))/192.+.5).r;
   }
   vec3 aerial(vec3 c, float d) {
     float haze = 1.-exp(-d*d*.000081);
@@ -52,7 +59,7 @@ const lightShader = `
   }
 `;
 
-function terrain(group, canopy, shadows) {
+function terrain(group, canopy, shadows, seconds, sky) {
   // Render warm earth even during the first frame on slow connections.
   const fallback = new T.DataTexture(new Uint8Array([166,112,65,255]),1,1);
   fallback.colorSpace=T.SRGBColorSpace;
@@ -65,16 +72,18 @@ function terrain(group, canopy, shadows) {
   soil.wrapS = soil.wrapT = T.RepeatWrapping;
   soil.anisotropy = 4;
   soil.colorSpace = T.SRGBColorSpace;
-  // Enough terrain on either side to see the full horizon at every bend.
+  // Keep the full driving area densely sampled. Stretch the final bands
+  // beyond the boundary so no part of the mesh edge can reach the horizon.
+  const half=88;
   const coord = k => {
-    const t = k/48-1;
-    return t*(30+82*t*t*t*t);
+    const t = k-half;
+    return t+Math.sign(t)*Math.max(0,abs(t)-80)**2*1.4;
   };
-  const mesh = new T.PlaneGeometry(1,1,96,96);
+  const mesh = new T.PlaneGeometry(1,1,half*2,half*2);
   const pos = mesh.attributes.position;
-  for(let j=0; j<=96; j++) {
-    for(let i=0; i<=96; i++) {
-      const x=ring+coord(i), z=coord(j), k=i+j*97;
+  for(let j=0; j<=half*2; j++) {
+    for(let i=0; i<=half*2; i++) {
+      const x=ring+coord(i), z=coord(j), k=i+j*(half*2+1);
       pos.setXYZ(k, x,ground(x,z),z);
       mesh.attributes.uv.setXY(k, ...patch(x,z));
     }
@@ -122,7 +131,9 @@ function terrain(group, canopy, shadows) {
         vec3 land = mix(field,dust,path*.53+.44*wheel);
         land *= 1.+.39*wheel-.085*lip;
         land *= .78+.43*slope;
-        land *= sunlight(q)*(.27+.73*texture2D(shadows,radial/72.+.5).r);
+        float wet=(1.-smoothstep(-.28,-.045,p.y))*(1.-smoothstep(9.,12.,length(q-vec2(${pool.x}.,${pool.z}.))));
+        land=mix(land,detail*.38,wet);
+        land *= sunlight(q)*(.27+.73*texture2D(shadows,radial/192.+.5).r);
         float far = smoothstep(23.,59.,d);
         land = mix(land,vec3(.49,.26,.08)*(.74+.44*broad.r+.17*habitat.x),far);
         gl_FragColor = vec4(aerial(land,d),1.-smoothstep(46.,85.,d));
@@ -132,6 +143,7 @@ function terrain(group, canopy, shadows) {
   surface.name='Rutted savanna track';
   surface.renderOrder=-20;
   group.add(surface);
+  landmarks(group,soilMap,canopy,seconds,sky);
 }
 
 // Blade masks for middle-distance tussocks. Each tile holds a different
@@ -139,7 +151,7 @@ function terrain(group, canopy, shadows) {
 function grassAtlas(rand) {
   const sheet = document.createElement('canvas');
   sheet.width = sheet.height = 1024;
-  const ctx = sheet.getContext('2d');
+  const ctx = sheet.getContext('2d',{willReadFrequently:true});
   for(let t=0; t<16; t++) {
     ctx.setTransform(1,0,0,1,t%4*256,floor(t/4)*256);
     const tilt = 43*(rand()-.5);
@@ -184,14 +196,14 @@ function grassAtlas(rand) {
 function shadowField() {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1536;
-  const ctx=canvas.getContext('2d');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.fillStyle='white';
   ctx.fillRect(0,0,1536,1536);
-  const scale=canvas.width/72;
+  const scale=canvas.width/192;
   ctx.setTransform(scale,0,0,-scale,768-ring*scale,768);
   const stamp=document.createElement('canvas');
   stamp.width=stamp.height=64;
-  const c=stamp.getContext('2d');
+  const c=stamp.getContext('2d',{willReadFrequently:true});
   const falloff=c.createRadialGradient(32,32,0,32,32,32);
   falloff.addColorStop(0,'#0009'); falloff.addColorStop(.34,'#0005');
   falloff.addColorStop(1,'#0000');
@@ -200,7 +212,7 @@ function shadowField() {
   return {
     stamp(x,z,h) {
       const size=1.68*h;
-      if(abs(x-ring)>34 || abs(z)>34) return;
+      if(abs(x-ring)>94 || abs(z)>94) return;
       ctx.drawImage(stamp,x-size*.32,z-size*.44,size,size*.96);
       ctx.globalAlpha=.40;
       ctx.drawImage(stamp,x+size*.12,z-size*.11,size,size*.76);
@@ -214,7 +226,17 @@ function grass(group,canopy,shadows,seconds) {
   let seed=9172345;
   function rand() { seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }
   const atlas=grassAtlas(rand);
-  const vertices=[],uv=[],attributes=[],index=[];
+  const vertices=[],uv=[],attributes=[];
+  // Each tile has its own indices and shares all GPU vertex buffers.
+  const tiles=new Map(), width=32;
+  let index;
+  function tile(x,z) {
+    const cx=width*(floor((x-ring)/width)+.5)+ring;
+    const cz=width*(floor(z/width)+.5);
+    const id=cx*256+cz;
+    if(!tiles.has(id)) tiles.set(id,{cx,cz,indices:[]});
+    index=tiles.get(id).indices;
+  }
   function vertex(x,y,z,u,v,dry,shade,flex,level) {
     vertices.push(x,y,z);
     uv.push(u,v);
@@ -254,6 +276,8 @@ function grass(group,canopy,shadows,seconds) {
       const angle=rand()*2*PI;
       const radius=Math.sqrt(lerp(near*near,far*far,rand()));
       const x=ring+radius*sin(angle), z=-radius*cos(angle);
+      const margin=shore(x,z);
+      if(margin<9) continue;
       const [density,green]=patch(x,z);
       const offset=abs(path(x,z));
       const wheel=abs(offset-.78);
@@ -261,11 +285,12 @@ function grass(group,canopy,shadows,seconds) {
       const cover=(.23+.77*density)*track;
       if(rand()>cover) continue;
       const patchHeight=.15+.27*density;
-      const h=patchHeight*(.52+rand()*.89)*(.57+.43*track)*(1+.52*smoothstep(offset,6,21));
+      const h=patchHeight*(.52+rand()*.89)*(.57+.43*track)*(1+.52*smoothstep(offset,6,21))*(1+.52*(1-smoothstep(margin,10,13)));
       const dry=unit(.93-green*.82+(rand()-.6)*.4);
       const shade=.72+rand()*.5;
       // Crossing tufts retain their silhouettes from both sides of the loop.
       const theta=angle+(rand()-.5)*PI;
+      tile(x,z);
       tuft(x,z,h,dry,shade,theta);
       if(rand()<.44) tuft(x,z,h*.84,dry,shade*.89,theta+1.4);
       // Lone blades in the verge break up the edges of the grass cards.
@@ -275,17 +300,27 @@ function grass(group,canopy,shadows,seconds) {
       shadows.stamp(x,z,h*.86);
     }
   }
-  // Weight the detail budget by distance from the full travel corridor.
+  // The short roadside grass gives way to larger open-field tussocks.
   scatter(20000,ring-5.6,ring+5.6);
   scatter(1750,0,ring-5.6);
   scatter(6200,ring+5.6,28);
   scatter(8500,28,48);
+  scatter(35600,48,96);
+  // Reeds at the waterline.
+  for(let i=0;i<950;i++){
+    const a=rand()*2*PI, r=8.2+rand()*1.85;
+    const x=pool.x+r*sin(a),z=pool.z+r*cos(a);
+    if(shore(x,z)<8.45 || noise(x*.58,z*.58)>.4) continue;
+    tile(x,z);
+    tuft(x,z,.35+rand()*.8,.18+.34*rand(),1.1,a+rand());
+  }
   // Exposed stones along dry patches. Fold the small mounds into the
   // same buffers as the grass, with no extra draw per stone.
   for(let i=0;i<190;i++) {
     const theta=rand()*2*PI, r=ring+(rand()-.5)*11;
     const x=ring+sin(theta)*r, z=cos(theta)*r;
     if(rand()<patch(x,z)[0]*.89) continue;
+    tile(x,z);
     const size=.016+.075*rand()**2;
     for(let j=0;j<3;j++){
       const sx=x+(j ? rand()-.5 : 0), sz=z+(j ? rand()-.5 : 0);
@@ -308,11 +343,9 @@ function grass(group,canopy,shadows,seconds) {
       shadows.stamp(sx,sz,2.42*width);
     }
   }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  geometry.setAttribute('plant',new T.Float32BufferAttribute(attributes,4));
-  geometry.setIndex(index);
+  const position=new T.Float32BufferAttribute(vertices,3);
+  const coords=new T.Float32BufferAttribute(uv,2);
+  const plants=new T.Float32BufferAttribute(attributes,4);
   const material=new T.ShaderMaterial({
     uniforms:{canopy, seconds, atlas:{value:atlas}},
     side:T.DoubleSide,
@@ -332,6 +365,9 @@ function grass(group,canopy,shadows,seconds) {
         // Keep lighting and shadow coordinates attached to the landscape.
         // Transform the eye vector back to local space (rigid yaw only).
         vec4 view = modelViewMatrix*vec4(p,1.);
+        // Shrink distant tussocks before skipping rasterization.
+        float fade=smoothstep(34.,52.,length(view.xyz));
+        view.xyz-=modelViewMatrix[1].xyz*fade*(plant.w+.3);
         ray = view.xyz*mat3(modelViewMatrix);
         gl_Position = projectionMatrix*view;
       }`,
@@ -363,15 +399,145 @@ function grass(group,canopy,shadows,seconds) {
         #include <colorspace_fragment>
       }`
   });
-  const clumps=new T.Mesh(geometry,material);
-  clumps.name='Roadside grass and stones';
-  group.add(clumps);
+  for(const t of tiles.values()){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',position);
+    geometry.setAttribute('uv',coords);
+    geometry.setAttribute('plant',plants);
+    geometry.setIndex(t.indices);
+    geometry.boundingSphere=new T.Sphere(new T.Vector3(t.cx,0,t.cz),width*.71+3);
+    t.mesh=new T.Mesh(geometry,material);
+    t.mesh.name='Savanna grass and stones';
+    group.add(t.mesh);
+    delete t.indices;
+  }
+  return ()=>{
+    const a=group.rotation.y, {x,z}=group.position;
+    const px=-x*cos(a)+z*sin(a), pz=-z*cos(a)-x*sin(a);
+    for(const t of tiles.values()){
+      const dx=Math.max(0,abs(px-t.cx)-width*.5);
+      const dz=Math.max(0,abs(pz-t.cz)-width*.5);
+      t.mesh.visible=dx*dx+dz*dz<55*55;
+    }
+  };
 }
 
-export function createGround(group) {
+export function createGround(group,sky) {
   const canopy={value:treeShadows()}, seconds={value:0};
   const shadows=shadowField();
-  grass(group,canopy,shadows,seconds);
-  terrain(group,canopy,shadows.texture);
-  return elapsed=>{seconds.value=elapsed;};
+  const cull=grass(group,canopy,shadows,seconds);
+  terrain(group,canopy,shadows.texture,seconds,sky);
+  return elapsed=>{seconds.value=elapsed;cull();};
+}
+
+// The ground mesh cuts the water surface into an irregular shoreline.
+// A moving reflection and ripple highlights fit in one draw without a
+// second scene render, including in stereo.
+function landmarks(group,soil,canopy,seconds,sky){
+  if(!sky){
+    sky=new T.TextureLoader().setCrossOrigin(undefined).load('assets/dawn.webp');
+    sky.colorSpace=T.SRGBColorSpace;
+  }
+  const water=new T.Mesh(
+    new T.PlaneGeometry(21,21).rotateX(-PI/2),
+    new T.ShaderMaterial({
+      uniforms:{seconds,soil,canopy,sky:{value:sky}},
+      transparent:true,
+      vertexShader:`
+        varying vec3 p, ray;
+        void main(){
+          p=position;
+          vec4 view=modelViewMatrix*vec4(p,1.);
+          ray=view.xyz*mat3(modelViewMatrix);
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader:`
+        ${lightShader}
+        uniform float seconds;
+        uniform sampler2D soil,sky;
+        varying vec3 p, ray;
+        void main(){
+          vec2 q=p.xz;
+          vec2 world=q+vec2(${pool.x}.,${pool.z}.);
+          vec3 v=normalize(ray);
+          float breeze=sin(q.y*34.+q.x*7.+seconds*2.6+sin(q.x*3.))*cos(q.x*14.-q.y*6.+seconds*1.9);
+          float wave=texture2D(soil,q*vec2(.12,.41)+vec2(.03,.045)*seconds).r
+                    -texture2D(soil,q*vec2(.11,.26)-vec2(.013,.04)*seconds).r;
+          float incidence=clamp(-v.y+.28*wave+.035*breeze,0.,1.);
+          float fresnel=pow(1.-incidence,3.);
+          float glow=pow(max(0.,dot(normalize(v.xz),normalize(vec2(-2.,-1.)))),6.);
+          float u=fract(.266+atan(v.x,-v.z)/6.2831853+wave*.022);
+          float altitude=.459+asin(incidence)*.344;
+          vec3 clouds=texture2D(sky,vec2(u,altitude)).rgb;
+          if(u>.88) clouds=mix(clouds,texture2D(sky,vec2(1.-u,altitude)).rgb,smoothstep(.88,1.,u));
+          vec3 water=mix(vec3(.04,.19,.16),vec3(.30,.24,.12),smoothstep(5.4,8.8,length(q)+wave));
+          vec3 rgb=mix(water,clouds,.27+.67*fresnel);
+          rgb*=sunlight(world)*(.96+.21*wave+.063*breeze);
+          rgb+=glow*vec3(1.,.8,.43)*smoothstep(.24,.47,wave+.095*breeze);
+          gl_FragColor=vec4(aerial(rgb,length(ray)),1.);
+          #include <colorspace_fragment>
+        }`
+    })
+  );
+  water.position.set(pool.x,waterline,pool.z);
+  water.name='Waterhole';
+  water.renderOrder=-18;
+  group.add(water);
+
+  // Weathered granite blocks. Pile a few satellite boulders against the
+  // central one, keeping all their footprints inside the collision disc.
+  const points=[],colors=[];
+  const stone=new T.IcosahedronGeometry(1,3);
+  let n=0;
+  const rand=()=>hash(n++,2234);
+  for(const {x,z,r,h} of kopjes){
+    for(let i=0;i<10;i++){
+      const a=i*2.4, size=i?.13+rand()*.23:.61;
+      const reach=i?r*(.92-size):0;
+      const sx=x+reach*cos(a),sz=z+reach*sin(a),y=ground(sx,sz);
+      const height=h*(i?size*(.48+rand()*.95):1);
+      const w=r*size, depth=w*(.64+.33*rand()), tone=.79+.38*rand();
+      const base=stone.attributes.position;
+      for(let j=0;j<base.count;j++) {
+        const px=base.getX(j),py=base.getY(j),pz=base.getZ(j);
+        const shape=.83+.27*noise(px*3+sx,pz*3+sz+py);
+        const rx=px*w*shape,rz=pz*depth*shape;
+        points.push(sx+rx*cos(a)-rz*sin(a), y+height*(py*.88+.11*px)*shape, sz+rx*sin(a)+rz*cos(a));
+        colors.push(tone*(.55+.45*Math.max(0,py)));
+      }
+    }
+  }
+  stone.dispose();
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geometry.setAttribute('tint',new T.Float32BufferAttribute(colors,1));
+  geometry.computeVertexNormals();
+  const rocks=new T.Mesh(geometry,new T.ShaderMaterial({
+    uniforms:{soil},
+    vertexShader:`
+      attribute float tint;
+      varying vec3 p;
+      varying float light,d;
+      void main(){
+        p=position;
+        light=tint*(.47+.94*max(.0,dot(normal,normalize(vec3(-1.5,1.,-.75)))));
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        d=length(view.xyz);
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader:`
+      uniform sampler2D soil;
+      varying vec3 p;
+      varying float light,d;
+      void main(){
+        vec3 patina=texture2D(soil,p.xy*.34+p.z*vec2(.14,.08)).rgb;
+        float grain=texture2D(soil,p.zy*.76+p.x*vec2(.43,.06)).r;
+        vec3 rock=vec3(.48,.32,.21)*(.58+grain*.58)+patina*.42;
+        vec3 rgb=mix(rock*light,vec3(.78,.58,.32),1.-exp(-d*d*.000081));
+        gl_FragColor=vec4(rgb,1.);
+        #include <colorspace_fragment>
+      }`
+  }));
+  rocks.name='Granite outcrops';
+  group.add(rocks);
 }

@@ -6,7 +6,7 @@
 
 After pulling up beside the zebra, park the jeep for the shot. A zebra crosses a patch of bare soil about five metres away. Grass bends in front of the nearer hoof. A flick of the ear, a shift in weight and a breath precede the first step. Ask the visitor to pick one stripe above the shoulder. After the zebra turns, see whether they can find it again. This tests a genuine observation, an individual marking, and all the hard parts of a close wildlife shot in under a minute.
 
-The published prototype uses a fictional landscape. Its sky, distant tree line and soil texture were generated. The terrain, jeep, vegetation and animals have geometry. The jeep follows a 15-metre-radius circuit with six stops. Select any of 35 models in the field guide to meet it at the next stop. A small herd stays in the landscape. Ten have procedural walks. None of the following scans or motion studies is included yet.
+The published prototype uses a fictional landscape. Its sky, distant tree line and soil texture were generated. The terrain, jeep, vegetation and animals have geometry. The jeep can travel freely across a reserve with an 80-metre radius. A 15-metre-radius track with six stops serves guided rides. Select any of 35 models in the field guide to drive back to the track for a closer look. Herds and solitary animals are scattered around the waterhole, granite outcrops and acacias. Ten have procedural walks. None of the following scans or motion studies is included yet.
 
 ## Build one place at a time
 

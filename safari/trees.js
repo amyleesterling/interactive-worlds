@@ -22,7 +22,26 @@ const stand = [
   [28,-36,6.2,.96,3], [41,-4,4.3,1,2],
   [27,36,5.6,1.02,3], [21.6,4.4,5.7,.95,3],
   [-17,44,4,.92,2], [55,16,5.2,.85,3],
+  // A pair of groves beyond the western outcrops and a line of trees
+  // to help orient the driver on the far side of the water.
+  [-36,29,7.2,1.05,4], [-42,25,5,.8,3], [-39,19,4.1,.89,2],
+  [-51,9,5.2,.94,3], [-46,-21,5.8,1.15,3], [-49,-27,4,.8,2],
+  [-24,-50,7,.97,4], [-32,-55,4.5,.72,3], [13,-62,5.5,.94,3],
+  [22,-58,7.5,1.16,4], [27,-64,3.8,.72,2], [51,-57,6.1,.8,3],
+  [67,-39,7.4,1.1,4], [74,-35,4.8,.95,3], [77,-29,6.2,.84,3],
+  [68,-11,5.4,1.06,3], [86,-6,4.2,.72,2], [84,14,6.6,1.1,4],
+  [70,45,5,.84,3], [49,51,6.9,1.15,3], [41,53,5.3,.95,3],
+  [14,72,5,.98,3], [6,58,7,1.04,4], [-17,65,4.6,.95,2],
 ];
+
+// Keep rendering and collision footprints in the same world space.
+export const pool={x:64,z:-24,r:9};
+export const kopjes=[
+  {x:-37,z:-8,r:6,h:5}, {x:-31,z:-12,r:3,h:2.2},
+  {x:4,z:-51,r:4.7,h:2.8}, {x:10,z:-52,r:2.6,h:1.6},
+  {x:66,z:31,r:5.6,h:3.4}, {x:36,z:67,r:3,h:1.7},
+];
+export const obstacles=[pool,...kopjes,...stand.map(([x,z,h])=>({x,z,r:.105*h}))];
 
 let woodland;
 function trees() {
@@ -125,18 +144,24 @@ function canvas(w,h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return c.getContext('2d');
+  return c.getContext('2d',{willReadFrequently:true});
 }
 
 // Project the same trunks and clusters onto the plain. The ground and grass
-// both sample this field in local space centred on the 15 m driving loop.
+// both sample this field in the same local space as the reserve.
 export function treeShadows(){
   const {limbs,fans} = trees();
   const rnd = random(3220);
-  const ctx = canvas(1024,1024);
+  const ctx = canvas(1536,1536);
   ctx.fillStyle = 'white';
-  ctx.fillRect(0,0,1024,1024);
-  ctx.setTransform(8,0,0,-8,512-15*8,512);
+  ctx.fillRect(0,0,1536,1536);
+  ctx.setTransform(8,0,0,-8,768-15*8,768);
+  for(const {x,z,r,h} of kopjes){
+    ctx.fillStyle='rgba(35,25,20,.54)';
+    ctx.beginPath();
+    ctx.ellipse(x+.45*h,z+.22*h,r*.94,r*.71,.47,0,tau);
+    ctx.fill();
+  }
   ctx.lineCap = 'round';
   const proj = p => [p.x+1.5*p.y,p.z+.75*p.y];
   ctx.strokeStyle = '#777';

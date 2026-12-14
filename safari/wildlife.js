@@ -94,7 +94,17 @@ const cast=[
  ['thomsons-gazelle',8,-4,-1.14,1],['thomsons-gazelle',10,-6,1.8,.84],
  ['zebra',26,-24,1.48,.91],['zebra',38,-12,-1.1,.9],['zebra',-8,13,.9,1],
  ['giraffe',37,17,-1.8,.85],['giraffe',19,25,2.6,.9],
- ['african-elephant',17,7,2.62,.95],['african-elephant',8,24,1.3,.83]
+ ['african-elephant',17,7,2.62,.95],['african-elephant',8,24,1.3,.83],
+ // Family groups and solitary animals beyond the tour. Leave open runs
+ // on both sides of the water and gaps between the western rock outcrops.
+ ['african-elephant',53,-26,1.44,1],['african-elephant',54,-30,1.21,.64],
+ ['giraffe',73,-14,1.2,1],['thomsons-gazelle',54,-12,1.96,1],
+ ['zebra',-12,-37,.36,1],['zebra',-16,-35,.65,.86],
+ ['common-ostrich',-22,27,1.6,1],['common-ostrich',-19,32,-1.27,.94],
+ ['lion',-33,-3,1.84,1],['lion',-30,-5,1.14,.83],
+ ['common-warthog',19,43,-.87,1],['common-warthog',16,46,-.97,.78],
+ ['african-buffalo',54,35,-1.76,1],['african-buffalo',56,39,-1.36,.96],
+ ['giraffe',32,-49,-1.32,1],['thomsons-gazelle',-28,8,-.7,.92],
 ];
 const herd=new Set(cast.map(row=>row[0]));
 export function populate(group) {
@@ -109,9 +119,17 @@ export function populate(group) {
       } catch { /* A missing background animal cannot block a visit. */ }
     }
   })();
-  return {others,update(t){
+  return {others,update(t,pose){
     for(let i=0;i<others.length;i++){
-      others[i].rig.update(t*(.8+i*.032)+i*6.88,0);
+      const a=others[i],p=a.parent.position;
+      const distance=Math.hypot(p.x-(pose?.x||0),p.z-(pose?.z||0));
+      a.parent.visible=distance<69;
+      if(!a.parent.visible)continue;
+      // Far animals use a lower pose update rate. Their movement is sub-pixel.
+      const clock=t*(.8+i*.032)+i*6.88;
+      if(distance>22 && Math.floor(clock*8)===a.tick)continue;
+      a.tick=Math.floor(clock*8);
+      a.rig.update(clock,0);
     }
   }};
 }

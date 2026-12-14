@@ -85,7 +85,10 @@ export function fieldGuide(select) {
   function mark(position){
     if(!roster[position]) return;
     current = position;
-    const id = roster[position];
+    record(roster[position]);
+    if(book.open){refresh();apply();}
+  }
+  function record(id){
     if(!sightings.has(id)){
       sightings.add(id);
       try{
@@ -95,7 +98,6 @@ export function fieldGuide(select) {
         $('guide-saved').textContent = 'Sightings last until this page closes.';
       }
     }
-    if(book.open){refresh();apply();}
   }
   $('guide').onclick = open;
   $('close').onclick = close;
@@ -121,5 +123,5 @@ export function fieldGuide(select) {
     const b = book.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) close();
   };
-  return {mark,open,close};
+  return {mark,record,open,close,depart(){current=-1;}};
 }

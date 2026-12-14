@@ -69,16 +69,29 @@ export function habitat(scene,renderer) {
   field.add(sky);
   const landscape=new T.Group();
   field.add(landscape);
-  const wind=createGround(landscape);
+  const wind=createGround(landscape,skyMap);
   createTrees(landscape,ground);
   createJeep(field);
 
-  // Follow the actual skinned silhouette without requiring another shadow pass
-  // in the blades of grass. The near terrain stays within millimeters of y=0.
-  const shade=new T.Mesh(new T.PlaneGeometry(26,22),new T.ShadowMaterial({color:0x321709,opacity:.48,depthWrite:false}));
-  shade.rotation.x=-Math.PI/2;shade.position.set(0,.009,-3);
-  shade.renderOrder=1;shade.receiveShadow=true;
-  field.add(shade);
+  // Match the metre grid beneath the jeep, including the banks of the
+  // waterhole. Only rebuild the nearby shadow receiver on cell changes.
+  const patch=new T.PlaneGeometry(36,36,36,36);
+  const shade=new T.Mesh(patch,new T.ShadowMaterial({color:0x321709,opacity:.48,depthWrite:false}));
+  shade.renderOrder=1;shade.receiveShadow=true;shade.frustumCulled=false;
+  landscape.add(shade);
+  let tileX,tileZ;
+  function alignShadows(x,z){
+    x=Math.round(x);z=Math.round(z);
+    if(x===tileX && z===tileZ)return;
+    tileX=x;tileZ=z;
+    const pos=patch.attributes.position;
+    for(let j=0;j<=36;j++)for(let i=0;i<=36;i++){
+      const a=x+i-18,b=z+j-18;
+      pos.setXYZ(j*37+i,a,ground(a,b)+.009,b);
+    }
+    pos.needsUpdate=true;
+    patch.computeVertexNormals();
+  }
   const motes=new T.BufferGeometry(), dust=[];
   for(let i=0;i<230;i++)dust.push(Math.sin(88*i)*16,(Math.sin(63*i)+1)*2.3,Math.cos(i*267)*15);
   motes.setAttribute('position',new T.Float32BufferAttribute(dust,3));
@@ -87,6 +100,8 @@ export function habitat(scene,renderer) {
   const up = new T.Vector3(0,1,0);
   return {field,landscape,update(t){
     const angle=landscape.rotation.y;
+    const {x,z}=landscape.position;
+    alignShadows(-x*Math.cos(angle)+z*Math.sin(angle),-x*Math.sin(angle)-z*Math.cos(angle));
     sky.rotation.y=angle;
     sunlight.position.set(-18,12,-9).applyAxisAngle(up,angle).add(sunlight.target.position);
     rim.position.set(1,1,-4).applyAxisAngle(up,angle);
