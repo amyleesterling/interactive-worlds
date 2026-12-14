@@ -1,3 +1,4 @@
+import { createWingVR } from './wing-vr.js';
 import {createCoast} from './coast.js';
 import { createFlight } from './flight.js';
 import * as T from './vendor/three.module.min.js';
@@ -200,11 +201,11 @@ get('full').onclick = async ()=>{
 };
 
 let audio, audible = false, step = -1;
-function narrate(){
+function narrate(index=step){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  if(!audible || step<0) return;
-  const voice = new SpeechSynthesisUtterance(chapters[step][1]);
+  if(!audible || index<0) return;
+  const voice = new SpeechSynthesisUtterance(chapters[index][1]);
   voice.lang = 'en-US';
   voice.rate = .93;
   speechSynthesis.speak(voice);
@@ -233,43 +234,6 @@ get('audio').onclick = ()=>{
   narrate();
 };
 
-// Render captions into the XR scene because browser controls disappear in VR.
-const sheet = document.createElement('canvas');
-sheet.width = 1200;
-sheet.height = 380;
-const ink = sheet.getContext('2d');
-const captionMap = new T.CanvasTexture(sheet);
-captionMap.colorSpace = T.SRGBColorSpace;
-const card = new T.Mesh(new T.PlaneGeometry(1.74,.551),
-  new T.MeshBasicMaterial({map:captionMap,transparent:true,depthTest:false}));
-card.visible = false;
-card.renderOrder = 10;
-card.position.set(0,-.68,-1.84);
-card.rotation.x = -.32;
-scene.add(card);
-function writeCard(){
-  const [title,copy] = chapters[step] || ['On the Wing','Fly alongside the red-tailed tropicbird.'];
-  ink.fillStyle = '#04243beb';
-  ink.fillRect(0,0,1200,380);
-  ink.fillStyle = 'white';
-  ink.font = '56px Georgia';
-  ink.fillText(title,45,75);
-  ink.font = '38px sans-serif';
-  let line = '', y = 143;
-  for(const word of copy.split(' ')){
-    if(ink.measureText(line+word).width>1100){
-      ink.fillText(line,45,y);
-      line = '';
-      y+=48;
-    }
-    line+=word+' ';
-  }
-  ink.fillText(line,45,y);
-  ink.font = '32px sans-serif';
-  ink.fillStyle = '#a8f9e2';
-  ink.fillText('Trigger to '+(step<0?'start':step===chapters.length-1?'finish':'continue'),45,345);
-  captionMap.needsUpdate = true;
-}
 function show(index, destination='intro'){
   cancelGesture();
   step = index>=chapters.length ? -1 : index;
@@ -302,7 +266,6 @@ function show(index, destination='intro'){
     flight:'Drag left or right to turn. Swipe up or down to set a climb or descent. Select Level to level off. Tap the bird to study it.'
   };
   canvas.setAttribute('aria-label',directions[view]);
-  writeCard();
   narrate();
 }
 get('start').onclick = ()=>show(-1,'flight');
@@ -316,10 +279,12 @@ if(navigator.xr){
     get('vr').hidden = !supported;
   }).catch(()=>{ get('vr').hidden = true; });
 }
+const tour = createWingVR(rig,birds,narrate);
 function exitVR(){
   renderer.xr.removeEventListener('sessionend',exitVR);
+  tour.end();
+  rig.rotation.set(0,0,0);
   camera.position.set(0,0,0);
-  card.visible = false;
   rig.position.set(0,0,0);
   center();
   resize();
@@ -328,16 +293,12 @@ function exitVR(){
 get('vr').onclick = async ()=>{
   let session;
   try {
-    session = await navigator.xr.requestSession('immersive-vr');
-    session.addEventListener('select',()=>show(step+1));
+    session = await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
+    tour.begin(session);
     renderer.xr.addEventListener('sessionend',exitVR);
     cancelGesture();
     camera.position.set(0,0,0);
     camera.rotation.set(0,0,0);
-    writeCard();
-    rig.position.set(-40,85,0);
-    card.position.set(-40,85-.68,-1.84);
-    card.visible = true;
     await renderer.xr.setSession(session);
   } catch(error){
     if(session) await session.end().catch(()=>{});
@@ -386,7 +347,7 @@ function flyPast(time){
     const radius = 8+i*3;
     const bird = birds[i];
     bird.position.set(radius*Math.sin(angle),i*.88+.42*Math.sin(time+i),-radius*Math.cos(angle));
-    bird.position.add(renderer.xr.isPresenting ? rig.position : camera.position);
+    bird.position.add(camera.position);
     bird.rotation.set(.23,-angle,0,'YXZ');
     bird.userData.fly(time+i*1.7);
   }
@@ -394,12 +355,22 @@ function flyPast(time){
 
 let time = 0, previous = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-renderer.setAnimationLoop(now=>{
+renderer.setAnimationLoop((now,frame)=>{
   const vr = renderer.xr.isPresenting;
   const dt = Math.min(.05,Math.max(0,(now-previous)/1000));
   previous = now;
-  const isFlying = !vr && view==='flight';
-  const studying = !vr && view==='study';
+  if(vr){
+    tour.update(frame,renderer.xr.getReferenceSpace(),dt);
+    sky.visible = false;
+    coast.group.visible = true;
+    flight.clouds.group.visible = true;
+    flight.clouds.update(rig.position);
+    coast.update(rig.position,tour.time);
+    renderer.render(scene,camera);
+    return;
+  }
+  const isFlying = view==='flight';
+  const studying = view==='study';
   const stopped = isFlying ? flight.paused : step<0 && reduced.matches;
   if(!stopped) time += dt*(studying && inspection.slow ? .25 : 1);
   const lead = birds[0];
@@ -409,21 +380,18 @@ renderer.setAnimationLoop(now=>{
   } else if(studying){
     inspectBird(lead,time);
   } else {
-    if(!vr){
-      pitch = T.MathUtils.clamp(pitch,-1.5,1.5);
-      camera.position.set(0,0,0);
-      camera.rotation.set(pitch,yaw,0,'YXZ');
-    }
-    const narrow = !vr && camera.aspect<1;
-    const x = vr ? 0 : narrow ? -.30 : .65;
+    pitch = T.MathUtils.clamp(pitch,-1.5,1.5);
+    camera.position.set(0,0,0);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
+    const narrow = camera.aspect<1;
+    const x = narrow ? -.30 : .65;
     lead.position.set(x+.16*Math.sin(time*.51),.14+.09*Math.cos(time*.83),(narrow ? -2.35 : -1.98)-.13*Math.sin(time*.68));
     lead.rotation.set(-.56+.18*Math.sin(time*.74),3.32+.14*Math.cos(time*.62),.05,'YXZ');
     lead.userData.fly(time);
   }
-  if(vr) lead.position.add(rig.position);
-  coast.group.visible = vr || isFlying;
+  coast.group.visible = isFlying;
   sky.visible = !coast.group.visible;
-  if(coast.group.visible) coast.update(vr ? rig.position : camera.position,time);
+  if(coast.group.visible) coast.update(camera.position,time);
   get('needle').setAttribute('transform','rotate('+T.MathUtils.radToDeg(yaw)+' 20 20)');
   flyPast(time);
   renderer.render(scene,camera);

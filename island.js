@@ -160,3 +160,16 @@ export function shoreDistances() {
   texture.needsUpdate = true;
   return texture;
 }
+
+// Sample the same surface used for rendering. Anticipate steep slopes so
+// that the chase camera and both wingtips clear the ridge before it arrives.
+export function floorAhead(position, heading) {
+  const dx = -Math.sin(heading), dz = -Math.cos(heading);
+  let floor = 5;
+  for(let d=0;d<=75;d+=2){
+    const x = position.x+dx*d, z = position.z+dz*d;
+    const ridge = Math.max(elevation(x,z),elevation(x+dz*2,z-dx*2),elevation(x-dz*2,z+dx*2));
+    floor = Math.max(floor,ridge+7-.87*d);
+  }
+  return floor;
+}

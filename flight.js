@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {createClouds} from './clouds.js';
 import {falls} from './coast.js';
-import {elevation} from './island.js';
+import {floorAhead} from './island.js';
 
 const {clamp,damp} = T.MathUtils;
 const turnSpeed = 1.18;
@@ -10,19 +10,6 @@ const stick = document.querySelector('#stick');
 const altitude = document.querySelector('#altitude');
 const destination = document.querySelector('#destination');
 const direction = document.querySelector('#bearing');
-
-// Sample the same surface used for rendering. Anticipate steep slopes so
-// that the chase camera and both wingtips clear the ridge before it arrives.
-function floorAhead(position, heading) {
-  const dx = -Math.sin(heading), dz = -Math.cos(heading);
-  let floor = 5;
-  for(let d=0;d<=75;d+=2){
-    const x = position.x+dx*d, z = position.z+dz*d;
-    const ridge = Math.max(elevation(x,z),elevation(x+dz*2,z-dx*2),elevation(x-dz*2,z+dx*2));
-    floor = Math.max(floor,ridge+7-.87*d);
-  }
-  return floor;
-}
 
 export function createFlight(scene) {
   const clouds = createClouds(scene);

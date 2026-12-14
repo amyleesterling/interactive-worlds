@@ -22,13 +22,13 @@ Open [localhost:8000](http://localhost:8000). The site uses ES modules, so openi
 - **Navigation** — Falls shows the straight-line distance to the waterfall. Tap it or press Home to steer back toward the cascade. The other number is altitude above sea level. Watch both as you descend into the cove. The bird skims the sea and climbs automatically to clear terrain.
 - **Study the bird** — Tap the bird or choose Field notes. Drag or use arrows to turn the model, pinch or scroll to zoom, and select ¼ speed to slow the wingbeats. Use Fly again to resume flight. Escape closes the notes or returns from flying to the title.
 - **Sound** — Turn on the speaker for synthesized wind and narration. Speech uses the device's English voice when available. All narration also appears as text.
-- **Headset** — Open the live link above in Meta Quest Browser, choose sound first, then Enter VR. Look forward and a little down for the caption panel. Press the controller trigger to start or advance. Use the headset's exit command to return to the page. Ordinary HTTP on a LAN address does not provide the secure context needed for immersive VR.
+- **Headset** — Open the live link above in Meta Quest Browser, choose sound first, then Enter VR. Start with an open hand. Pinch thumb and index finger together to launch the coastal tour. Release, then pinch again to pause or resume. A controller trigger also works. To fly hands-free, face the play arrow for two seconds. Face a different control and hold for two seconds to activate it. Use the headset's exit command to return to the page. Ordinary HTTP on a LAN address does not provide the secure context needed for immersive VR.
 
 ### What this prototype demonstrates
 
 The coast has depth. Fly along the headlands, cross the ridge and come back from the far side. Browser flight moves through a Three.js landscape with two waterfalls, animated surf and moving cloud banks. The title and field notes retain the original panoramic illustration. A single image supplied the visible outline and color of the cliffs. The distances, heights and hidden slopes are artistic estimates for this fictional island.
 
-The birds are animated 3D models with a simplified wing stroke. Headset sessions show the 3D coast from a stationary viewpoint with guided captions and head tracking. Free flight is available in the ordinary browser view.
+The birds are animated 3D models with a simplified wing stroke. In the headset, the bird leads a continuous 2.74 km flight past two waterfalls, out to sea and over the ridge. The default tour turns gently with the route and keeps the horizon level. Choose **Steer myself** before launch or while paused to direct travel with your head. Look up to climb or down to descend. Pause to read field notes, then face **Next field note** to page through them. **Restart tour** resets the flight to the original launch point. The headset controls have been tested with simulated inputs. Hardware testing is pending.
 
 [Series and episode ideas](docs/SERIES.md) · [Production plan, credits and headset checks](docs/PRODUCTION.md) · [Narration script](chapters.js)
 
