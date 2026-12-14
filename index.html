@@ -26,7 +26,11 @@
       <button class="primary" id="start"><svg viewBox="0 0 24 24"><path d="M7 4L20 12L7 20Z" fill="currentColor"/></svg>Start flight</button>
     </section>
     <section id="flight" hidden aria-label="Flight controls">
-      <p id="guide">Drag to steer · Tap the bird to study it</p>
+      <div class="instruments">
+        <button id="destination" title="Turn toward the waterfall"><svg id="bearing" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L19 20L12 16L5 20Z" fill="currentColor"/></svg><span>Falls</span></button>
+        <button id="level" title="Level off at current altitude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12H22M8 7L12 3L16 7M8 17L12 21L16 17"/></svg><span id="altitude"></span> · Level</button>
+      </div>
+      <p id="guide">Drag to steer · Swipe down to descend</p>
       <div class="controls">
         <button id="pause" aria-label="Pause flight" title="Pause flight" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="off" d="M8 5V19M16 5V19" stroke-width="4"/><path class="on" d="M7 4L20 12L7 20Z" fill="currentColor"/></svg></button>
         <button id="swoop" class="primary"><svg viewBox="0 0 24 24"><path d="M2 6Q8 26 21 6M14 6H21V13"/></svg>Swoop</button>

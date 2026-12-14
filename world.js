@@ -1,3 +1,4 @@
+import {createCoast} from './coast.js';
 import { createFlight } from './flight.js';
 import * as T from './vendor/three.module.min.js';
 import { tropicbird } from './bird.js';
@@ -10,8 +11,10 @@ function notice(text) {
   document.querySelector('dialog').showModal();
 }
 const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(65,1,.02,250);
-scene.add(camera);
+const camera = new T.PerspectiveCamera(65,1,.06,6000);
+const rig = new T.Group();
+rig.add(camera);
+scene.add(rig);
 let renderer;
 try {
   renderer = new T.WebGLRenderer({canvas,antialias:true});
@@ -71,6 +74,7 @@ const birds = Array.from({length:4},()=>{
   return bird;
 });
 
+const coast = createCoast(scene,map);
 const flight = createFlight(scene);
 let view = 'intro';
 let yaw = 0, pitch = 0;
@@ -295,7 +299,7 @@ function show(index, destination='intro'){
   const directions = {
     intro:'Drag or use arrow keys to look around the Pacific sky.',
     study:'Drag or use arrow keys to rotate the bird. Pinch or scroll to zoom.',
-    flight:'Drag or use arrow keys to steer. Tap the bird to study it.'
+    flight:'Drag left or right to turn. Swipe up or down to set a climb or descent. Select Level to level off. Tap the bird to study it.'
   };
   canvas.setAttribute('aria-label',directions[view]);
   writeCard();
@@ -316,6 +320,7 @@ function exitVR(){
   renderer.xr.removeEventListener('sessionend',exitVR);
   camera.position.set(0,0,0);
   card.visible = false;
+  rig.position.set(0,0,0);
   center();
   resize();
   placeStudy();
@@ -330,6 +335,8 @@ get('vr').onclick = async ()=>{
     camera.position.set(0,0,0);
     camera.rotation.set(0,0,0);
     writeCard();
+    rig.position.set(-40,85,0);
+    card.position.set(-40,85-.68,-1.84);
     card.visible = true;
     await renderer.xr.setSession(session);
   } catch(error){
@@ -379,7 +386,7 @@ function flyPast(time){
     const radius = 8+i*3;
     const bird = birds[i];
     bird.position.set(radius*Math.sin(angle),i*.88+.42*Math.sin(time+i),-radius*Math.cos(angle));
-    if(!renderer.xr.isPresenting) bird.position.add(camera.position);
+    bird.position.add(renderer.xr.isPresenting ? rig.position : camera.position);
     bird.rotation.set(.23,-angle,0,'YXZ');
     bird.userData.fly(time+i*1.7);
   }
@@ -413,8 +420,10 @@ renderer.setAnimationLoop(now=>{
     lead.rotation.set(-.56+.18*Math.sin(time*.74),3.32+.14*Math.cos(time*.62),.05,'YXZ');
     lead.userData.fly(time);
   }
-  if(vr) sky.position.set(0,0,0);
-  else sky.position.copy(camera.position);
+  if(vr) lead.position.add(rig.position);
+  coast.group.visible = vr || isFlying;
+  sky.visible = !coast.group.visible;
+  if(coast.group.visible) coast.update(vr ? rig.position : camera.position,time);
   get('needle').setAttribute('transform','rotate('+T.MathUtils.radToDeg(yaw)+' 20 20)');
   flyPast(time);
   renderer.render(scene,camera);

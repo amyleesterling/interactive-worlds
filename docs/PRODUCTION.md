@@ -4,7 +4,20 @@
 
 The page is a static Three.js r170 application. The main module creates the WebGL renderer, sky, controls, audio and WebXR session. The same chapter text feeds HTML, headset captions and optional speech. The bird module builds shared meshes from cross sections, with animated wing and tail bends. In browser flight, flight.js steers the camera through a repeating volume of cloud wisps generated in clouds.js. The lead bird stays close to a shared moving viewpoint. Three distant birds circle through the scene.
 
-The generated WebP is a single panoramic illustration inspired by the Pacific. Its rear seam blends toward an open-water strip. Expect softness, especially in the headset, and some distortion behind or directly above the viewer. The background has no stereo depth. The original bird mesh is a stylized study with simplified timing. Steering and the swoop are illustrative flight controls. Wind is filtered noise, and voice quality depends on the browser. No field recordings or third-party wildlife assets are included.
+### From the reference image to the island
+
+The title and field notes use a generated monoscopic panorama. In flight the distant sky samples the open portion of that image. The island and ocean stay in world space as the camera travels.
+
+- [Island](../island.js) uses 26 cross sections traced from the skyline and shoreline in [the panorama](../assets/pacific.webp). The inferred heights and depths form a roughly 900 m wide island. Folds, sandy bays and the far shore fill out a grid sampled every 2 m. The scale is fictional. One panoramic image cannot establish distances or reveal the back of a ridge.
+- [Coast](../coast.js) maps the image onto the seaward slopes, adds a generated canopy texture on three axes, and follows two cliff profiles with animated cascades. [Ocean](../ocean.js) shades waves, shallow water and foam using the distance from dry land.
+- [Flight](../flight.js) samples the rendered triangles ahead of the bird to anticipate steep terrain. Vertical input changes the requested flight angle. The angle survives release and the bird resumes it after clearing an obstacle. Falls measures direct distance from the camera to a point on the main cascade. Level cancels the requested climb or descent. The model is an illustration of flight, with simplified steering and wing timing.
+- The stationary headset encounter uses the same geometry as browser flight. Wind is filtered noise and speech depends on the browser. No field recordings or third-party wildlife assets are included.
+
+### Candidate animals for a second encounter
+
+The [U.S. Fish and Wildlife Service](https://www.fws.gov/refuge/kilauea-point/visit-us/activities/wildlife-watching) lists green sea turtles and spinner dolphins at Kīlauea Point on Kauaʻi, where [red-tailed tropicbirds](https://www.fws.gov/locations/kilauea-point-national-wildlife-refuge/birding) also occur. A turtle surfacing in the cove would offer a way to change viewpoint from air to water without changing habitats.
+
+Mint lists a [green sea turtle](https://mint.gg/free-3d-models/green-sea-turtle) and a [spinner dolphin](https://mint.gg/free-3d-models/spinner-dolphin) as CC0. Check anatomy and retain the source and license at download. Try the turtle with [Meshy quadruped rigging and swim cycles](https://www.meshy.ai/animation-library/quadruped/sea-turtle), inspect flipper movement in Blender, and confirm export rights for publication. [Quaternius dinosaurs](https://quaternius.itch.io/animated-lowpoly-dinosaurs) offer ready-made animated test assets for a separate prototype. These are candidates only.
 
 ## Production sequence
 
@@ -20,11 +33,11 @@ The generated WebP is a single panoramic illustration inspired by the Pacific. I
 - [Hawaiʻi Division of Forestry and Wildlife](https://dlnr.hawaii.gov/wildlife/birds/koaeula/) documents red tail shafts in both sexes, strong flapping interspersed with gliding, plunge diving, Hawaiian diet, nesting and incubation. These support notes 1–5.
 - [Cornell Lab of Ornithology](https://www.allaboutbirds.org/guide/Red-tailed_Tropicbird/overview) describes the adult's two red streamers, eye markings and red bill. Check [flight references](https://www.allaboutbirds.org/guide/Red-tailed_Tropicbird/photo-gallery) when rigging. References are for study.
 - Investigate [Habitat XR](https://habitatxr.com/noahs-arkive.html) for immersive wildlife footage and [Immersive Medium](https://immersivemedium.com/) for underwater options. Before acquiring media, record the creator, exact clip, allowed edits, public web and headset rights, duration, credit, cost and whether source files may be redistributed in a public repository. Keep restricted originals out of Git.
-- [Three.js](https://github.com/mrdoob/three.js/tree/r170) is vendored with its [MIT license](../vendor/three.LICENSE). The panorama was generated for this project. The preview is a browser capture of this build.
+- [Three.js](https://github.com/mrdoob/three.js/tree/r170) is vendored with its [MIT license](../vendor/three.LICENSE). The panorama and canopy texture were generated for this project. The preview shows the original opening scene.
 
 ## Acceptance checks
 
-- Load from a fresh HTTPS path, including a subdirectory. Confirm no missing modules or textures. Check desktop, touch, portrait and landscape. Drag across the rear seam. Use arrows and Home. Try audio during a note, rapid navigation, closing and replay.
+- Load from a fresh HTTPS path, including a subdirectory. Confirm no missing modules or textures. Check desktop, touch, portrait and landscape. Drag across the rear seam. Use arrows and Home. Start flight, swipe down once, lift and confirm altitude keeps dropping. Check Level, glide across the beach, clear the ridge, then use Falls to return. Check that distances change and pause freezes travel. Try audio during a note, rapid navigation, closing and replay.
 - On Quest, enter seated and standing, with and without controllers if supported. Confirm independent head movement and binocular alignment, readable text below the forward view, a single advance per select, and no forced camera rotation. Test denied permissions, headset sleep, exit and re-entry. Check voice availability separately. The current panel stays fixed in front of the starting direction.
 - Compare with reduced motion enabled. A quiet title should wait for Start flight. Check small screens and contrast against bright sky. Ensure all science remains accessible through captions when muted.
 - Before publishing a documentary, verify species identification and locations with a reviewer, disclose synthetic scenes and retain a dated rights record for each acquired asset.

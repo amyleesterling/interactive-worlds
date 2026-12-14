@@ -105,3 +105,17 @@ body[data-view="study"] main {bottom:max(4%,env(safe-area-inset-bottom));left:4%
   #study svg,#swoop svg,.brand svg {display:none}
   #inspection span {font-size:12px}
 }
+
+.instruments {display:flex;justify-content:center;gap:8px;position:fixed;top:max(var(--edge),env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+.instruments button {font-size:13px;gap:6px;white-space:nowrap;min-width:125px;padding:0 12px;font-variant-numeric:tabular-nums}
+.instruments svg {width:16px;height:16px;color:#baf7e7}
+body[data-view="flight"] aside {display:none}
+@media (max-width:860px) {
+  .instruments {top:calc(max(var(--edge),env(safe-area-inset-top)) + 55px)}
+  .instruments button {height:38px}
+}
+@media (max-height:530px) {
+  .instruments {top:max(var(--edge),env(safe-area-inset-top))}
+  body[data-view="flight"] .brand {visibility:hidden}
+  body[data-view="flight"] .instruments {left:var(--edge);transform:none}
+}
