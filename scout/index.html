@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f7f2">
+<title>Wildlife shortlist · Other Lives</title>
+<meta name="description" content="Explore three possible wildlife worlds. Open community models and animation previews on Meshy, save favorites and copy your shortlist.">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--ink:#0a343a;--green:#08695a;--line:#dae3db;--mist:#e2f4eb;--paper:#f5f7f2;--gap:clamp(16px,5vw,72px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+h1,h2,h3,p{margin:0}
+h1,h2,.brand{font:normal 1em/1.04 Georgia,serif;letter-spacing:-.048em}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+button{border:1px solid transparent;border-radius:30px;color:inherit;background:none;cursor:pointer;font:600 14px system-ui;white-space:nowrap;padding:0 16px;min-height:44px;touch-action:manipulation}
+button:hover{background:#e7efe7}
+button,a,.flex{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+:is(a,button,textarea):focus-visible{outline:3px solid #05899a;outline-offset:4px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;flex-shrink:0}
+a svg{width:16px;height:16px}
+.wrap{width:min(1160px,100% - 2 * var(--gap));margin:auto}
+header.wrap,.intro,.toolbar,.row,footer.wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header.wrap{padding:24px 0;border-bottom:1px solid var(--line);font-weight:600}
+.brand{font-size:28px;white-space:nowrap}
+.brand svg{width:37px;height:30px}
+.intro{align-items:end;padding:48px 0 24px}
+h1{font-size:clamp(50px,6.6vw,88px)}
+h1 em{font-weight:normal;color:var(--green)}
+.eyebrow{font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:11px}
+.intro .eyebrow{margin-bottom:12px;color:var(--green)}
+.eyebrow::before{display:inline-block;content:"";width:36px;height:1px;background:currentColor;vertical-align:middle;margin-right:12px}
+.intro p{color:#446368;font-size:17px;line-height:1.54;max-width:420px;text-wrap:pretty;padding-bottom:6px}
+.sticky{position:sticky;z-index:5;top:0;padding:12px 0;background:#f5f7f2f5;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.filters,.actions{display:flex;gap:3px;align-items:center}
+.filters [aria-pressed=true],#saved[aria-pressed=true]{background:var(--ink);color:#fff}
+#saved{gap:9px}
+#saved svg{width:17px}
+#number{border-radius:16px;padding:2px 7px;background:var(--mist);color:#154d43;font-size:13px;line-height:18px}
+#copy{background:var(--green);color:#fff;padding:0 21px}
+#copy:disabled{opacity:.48;cursor:default}
+#copy:not(:disabled):hover{background:var(--ink)}
+#copy svg{width:17px}
+main{padding-bottom:20px}
+section{display:grid;grid-template-columns:35% minmax(0,1fr);margin:28px 0;background:white;border-radius:25px;overflow:hidden;border:1px solid var(--line);box-shadow:0 4px 15px #001e2604}
+.art{position:relative;min-height:404px;display:flex;flex-direction:column;align-items:start;justify-content:end;isolation:isolate;background:#105265;color:#fff;padding:clamp(20px,3vw,40px);overflow:hidden}
+.art>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:none;fill:currentColor}
+.art .eyebrow{color:#b9f5e3;margin-bottom:6px}
+h2{font-size:clamp(36px,4.1vw,56px)}
+.art a{margin-top:16px;font-size:14px;font-weight:550;color:#f3fff8}
+.art a svg{margin-left:1px}
+.list{padding:8px clamp(18px,3.1vw,42px);display:flex;flex-direction:column}
+.row{padding:16px 0;flex-grow:1;gap:12px}
+.row+.row,.clips{border-top:1px solid var(--line)}
+.info{flex-grow:1;min-width:0}
+h3{font-size:18px;line-height:1.2;letter-spacing:-.025em;font-weight:640;text-wrap:balance}
+.info p{font-size:13px;color:#587073;margin-top:5px;overflow-wrap:anywhere}
+.open{font-size:14px;color:var(--green);font-weight:650;min-height:44px;white-space:nowrap}
+.save{min-width:94px;color:#14574e;border-color:#bbd5cf;padding:0 12px}
+.save svg{width:16px}
+.save[aria-pressed=true]{background:var(--mist);color:#065748;border-color:transparent}
+.save[aria-pressed=true] svg{fill:currentColor}
+.clips{font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:15px 0}
+.clips strong{font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
+.clips a{color:var(--green);border-radius:30px;background:#ebf6f0;font-weight:600;padding:8px 13px}
+.clips a svg{width:13px;height:13px}
+.notice{font-size:14px;color:#4b6767;text-wrap:pretty}
+footer.wrap{padding:24px 0 46px;border-top:1px solid var(--line);flex-wrap:wrap;color:#456567;font-size:14px}
+footer nav{display:flex;gap:20px;font-weight:600;color:var(--green)}
+#message{position:fixed;z-index:8;bottom:5vh;left:50%;transform:translateX(-50%);font-size:14px;border-radius:22px;padding:11px 18px;color:white;background:var(--ink);max-width:92vw;width:max-content;box-shadow:0 4px 16px #001c2540}
+#message:empty{display:none}
+#empty{padding:58px 0;text-align:center}
+#empty p{font-size:17px;margin:12px 0 20px}
+#empty button,dialog button{background:var(--mist)}
+dialog{border:0;color:var(--ink);border-radius:24px;padding:28px;width:min(570px,94vw)}
+dialog::backdrop{background:#001c2580}
+dialog h2{font-size:34px;margin-bottom:10px}
+textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin:18px 0;font:14px/1.6 system-ui;color:var(--ink);resize:vertical}
+@media(max-width:960px){
+ .intro{display:block;padding:34px 0 16px}.intro p{margin-top:14px;max-width:620px;font-size:16px}
+ .toolbar{gap:3px}button{padding:0 12px}.row{gap:10px}.list{padding:6px 18px}.open span{display:none}
+}
+@media(max-width:770px){
+ .toolbar{flex-direction:column;align-items:stretch;gap:8px}.filters,.actions{justify-content:space-between}
+ .filters button{padding:0 12px;min-height:38px}.filters{gap:1px}.sticky{padding:9px 0}
+ .actions{order:-1}#saved{padding-left:12px}.intro p{padding:0}
+ .brand{font-size:24px}.brand svg{width:29px}
+ header.wrap{padding:20px 0;font-size:14px}.row{gap:14px}
+ section{grid-template-columns:1fr;border-radius:20px;margin:20px 0}
+ .art{min-height:180px;display:block;padding:30px 22px}
+ .art>svg{left:auto;right:0;width:min(78%,292px);height:100%}
+ .art:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--color) calc(100% - 278px),transparent calc(100% - 112px));z-index:-1}
+ .art>svg{z-index:-2}
+ .art{background:var(--color)}.art a{margin-top:18px}
+ .open span{display:inline}.clips{gap:6px}
+ .clips strong{width:100%;margin:1px 0 4px}
+}
+@media(max-width:510px){
+ .filters button{font-size:13px;padding:0 10px}
+ h3{font-size:16px}.row{gap:10px;padding:15px 0}.save{min-width:44px;padding:0}.save span,.open span{display:none}
+ .save svg{width:18px}.open{font-size:14px;gap:3px}.info p{font-size:12px}
+ .art{min-height:151px;padding:22px 16px}.art>svg{width:min(69%,250px)}.art .eyebrow{font-size:10px}
+ .art a{font-size:13px}.list{padding:3px 14px}.art a{margin-top:15px}
+ .art:before{background:linear-gradient(90deg,var(--color) calc(100% - min(67%,237px)),transparent 80%)}
+ .intro{padding-top:24px}.intro p{font-size:15px}.clips a{padding:8px 11px;font-size:13px}
+}
+@media(max-width:365px){
+ .filters button{font-size:12px;padding:0 6px}
+ header.wrap{font-size:12px;gap:8px}.brand{font-size:21px}
+ h1{font-size:44px}#saved{padding:0 6px}#copy{padding:0 14px}.row{gap:6px}
+ .open{font-size:12px}.open svg{width:13px}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0">
+<defs>
+<symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 21V4q0-2 2-2h10q2 0 2 2v17l-7-5z"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3v18l15-9Z" fill="currentColor"/></symbol>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#9cf3db"/><stop offset=".43" stop-color="#148ba6"/><stop offset="1" stop-color="#033247"/></linearGradient>
+<linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#7289b4"/><stop offset=".38" stop-color="#ffceaa"/><stop offset=".7" stop-color="#856182"/><stop offset="1" stop-color="#302d4e"/></linearGradient>
+<linearGradient id="mist" x2="0" y2="1"><stop stop-color="#b6dbdc"/><stop offset=".48" stop-color="#c9ddcd"/><stop offset="1" stop-color="#104c45"/></linearGradient>
+<g id="fish"><path d="M0 0Q12-9 24 0L30-6 29 5 24 1Q12 8 0 0"/></g>
+<g id="pine"><path d="M0 0-5 17-2 16-9 32-4 29-15 50-7 47-19 68-11 65-22 86-1 82-2 103H2L1 82 22 86 11 65 19 68 7 47 15 50 4 29 9 32 2 16 5 17Z"/></g>
+<g id="fern"><path d="M0 0Q-2-24-26-44Q-8-41-2-26Q-7-64-20-77Q-2-66 3-36Q11-66 25-63Q12-49 9-34Q19-47 35-47Q9-35 4 0Z"/></g>
+</defs></svg>
+<header class="wrap">
+<a class="brand" href="../"><svg viewBox="0 0 52 40" aria-hidden="true"><path d="M1 7Q20 8 27 21Q32 7 51 3Q34 13 28 33Q20 17 1 7Z" fill="currentColor" stroke="none"/><path d="M5 17Q17 20 23 30M37 21L46 13"/></svg>Other Lives</a>
+<a href="https://www.meshy.ai/category/animals" target="_blank" rel="noopener noreferrer">All Meshy animals <svg aria-hidden="true"><use href="#go"/></svg></a>
+</header>
+<div class="wrap intro">
+ <div><div class="eyebrow">Wildlife scouting</div><h1>Where to <em>next?</em></h1></div>
+ <p>Open a 3D model on Meshy to see it up close. Save your favorites here, then copy the links to share your picks.</p>
+</div>
+<div class="sticky">
+<div class="wrap toolbar">
+ <nav class="filters" aria-label="Filter by habitat">
+  <button data-filter="all" aria-pressed="true">All models</button>
+  <button data-filter="reef" aria-pressed="false">Reef</button>
+  <button data-filter="cretaceous" aria-pressed="false">Dinosaurs</button>
+  <button data-filter="forest" aria-pressed="false">Woodland</button>
+ </nav>
+ <div class="actions">
+ <button id="saved" aria-pressed="false"><svg aria-hidden="true"><use href="#bookmark"/></svg>Saved <span id="number">0</span></button>
+ <button id="copy" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 4V3a1 1 0 0 0-1-1H4Q2 2 2 4v11q0 2 2 2h1"/></svg>Copy links</button>
+ </div>
+</div>
+</div>
+<main class="wrap">
+<noscript>Enable JavaScript for the shortlist, or use the links to browse Meshy.</noscript>
+<div id="empty" hidden>
+ <h2>Your shortlist is empty.</h2>
+ <p>Tap a bookmark to save a model.</p>
+ <button id="reset">Explore all models</button>
+</div>
+<section id="reef" aria-labelledby="reef-title">
+ <div class="art" style="--color:#06374b">
+ <svg viewBox="0 0 400 480" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <path fill="url(#water)" d="M-60 0H460V490H-60Z"/>
+ <g fill="#ecfffd" opacity=".2"><path d="M100 0 336 0 60 290Z M336 0 380 0 130 300Z M58 0 87 0 48 260Z M391 0 413 0 277 256Z"/></g>
+ <path d="M-20 27Q51 56 119 27T237 22 397 10L430 0V-10H-20Z" fill="#ddfff4" opacity=".53"/>
+ <path d="M0 279 Q57 256 86 273T179 283L320 301 349 256 409 218V480H0Z" fill="#095f74"/>
+ <path d="M-10 242Q40 199 78 302L53 306Q141 307 184 344Q273 322 334 330L409 270V480H-10Z" fill="#094458"/>
+ <g fill="#074456" transform="translate(0,-16)">
+ <path d="M63 115Q106 148 164 111Q200 94 238 126L256 129 264 116 263 139Q279 147 282 132L294 140 283 154Q280 161 254 165Q238 192 210 197Q162 211 146 259Q134 232 154 202Q167 180 157 169Q142 148 66 164L2 190Q24 174 97 151L109 146Q88 144 63 115Z"/>
+ <path d="M113 147Q53 166-27 204Q25 181 91 150Z"/>
+ <path d="M138 150Q178 128 203 136L223 146Q191 145 177 169L182 143Z" fill="#4493a0"/>
+ <circle cx="249" cy="144" r="2" fill="#bdfbea"/>
+ </g>
+ <g fill="#0a5466"><use href="#fish" transform="translate(293 71) scale(.84)"/><use href="#fish" transform="translate(328 88) scale(.64)"/><use href="#fish" transform="translate(357 66) scale(.55)"/><use href="#fish" transform="translate(246 61) scale(.5)"/><use href="#fish" transform="translate(353 116) scale(.7)"/><use href="#fish" transform="translate(265 81) scale(.75)"/></g>
+ <path d="M0 274Q40 316 134 350L218 344Q319 365 359 315L415 290V490H0Z" fill="#06374b"/>
+ <g fill="#06374b"><use href="#fern" transform="translate(396 314) scale(1.4,1.3)"/><use href="#fern" transform="translate(23 318) scale(1.1,1.2)"/></g>
+ </svg>
+ <div class="eyebrow">01 · Pacific</div>
+ <h2 id="reef-title">The reef</h2>
+ <a target="_blank" rel="noopener noreferrer" href="https://www.meshy.ai/subcategory/marine-life">More marine models <svg aria-hidden="true"><use href="#go"/></svg></a>
+ </div>
+ <div class="list"></div>
+</section>
+<section id="cretaceous" aria-labelledby="dino-title">
+ <div class="art" style="--color:#2c2a47">
+ <svg viewBox="0 0 400 480" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <path fill="url(#dusk)" d="M-20 0H440V490H-20Z"/><circle fill="#fff0c9" cx="277" cy="114" r="60"/>
+ <path d="M0 156Q44 132 99 158L174 119 241 157 341 111 410 124V343H0Z" fill="#a68494"/>
+ <path d="M0 169 61 153 133 175 193 155 220 182 323 178 400 149V363H0Z" fill="#805e76"/>
+ <path fill="#654967" d="M0 196Q66 165 165 201T413 168V300H0Z"/>
+ <g fill="#463756"><use href="#fern" transform="translate(27 235) scale(1.2,1.6)"/><use href="#fern" transform="translate(393 216) scale(1.2,1.9)"/></g>
+ <g fill="#2c2a47" transform="translate(0,5)">
+ <path d="M14 166Q88 174 146 135Q194 106 223 116Q242 117 258 98L268 85Q275 70 298 76L326 81Q350 85 351 95L351 114 340 119 330 117 318 122 311 117 286 111Q301 135 338 127L340 133 317 142 294 139 277 129Q269 151 254 157L262 168 273 166 278 175 273 174 269 171 258 174 246 162Q216 183 183 167L169 188 146 198 154 222 174 230 170 234H137L129 195Q132 188 149 175L142 157Q60 185 14 166Z"/>
+ <path d="M189 151Q209 160 208 186L192 197 209 217 228 218 232 224 204 227 178 192 190 185 166 172Z"/>
+ <path d="M233 157 241 182 257 180 263 184 257 175 247 176 242 156Z"/>
+ <circle fill="#f7c795" cx="298" cy="92" r="2"/>
+ </g>
+ <path d="M0 205Q57 238 113 231Q157 227 242 224T429 180V490H-10Z" fill="#2c2a47"/>
+ </svg>
+ <div class="eyebrow">02 · Cretaceous</div>
+ <h2 id="dino-title">Hell Creek</h2>
+ <a target="_blank" rel="noopener noreferrer" href="https://www.meshy.ai/tags/dinosaur">More dinosaurs <svg aria-hidden="true"><use href="#go"/></svg></a>
+ </div>
+ <div class="list"></div>
+</section>
+<section id="forest" aria-labelledby="forest-title">
+ <div class="art" style="--color:#0c3935">
+ <svg viewBox="0 0 400 480" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <path fill="url(#mist)" d="M-20 0H440V490H-20Z"/>
+ <circle cx="157" cy="96" r="48" fill="#fafae0"/>
+ <path d="M0 89Q139 169 222 134T427 74V380H0Z" fill="#87b9ae"/>
+ <path d="M0 172Q107 120 174 158T422 111V315H0Z" fill="#528b85"/>
+ <g fill="#307069">
+ <use href="#pine" transform="translate(100 128) scale(.5)"/><use href="#pine" transform="translate(84 92) scale(1)"/><use href="#pine" transform="translate(59 121) scale(.7)"/><use href="#pine" transform="translate(278 125) scale(.4)"/><use href="#pine" transform="translate(247 139) scale(.62)"/><use href="#pine" transform="translate(328 102) scale(.82)"/>
+ <path d="M-10 140Q194 199 424 145L450 354H0Z"/></g>
+ <g fill="#174f48">
+ <use href="#pine" transform="translate(49 39) scale(1.8)"/><use href="#pine" transform="translate(351 63) scale(1.7)"/><use href="#pine" transform="translate(99 135) scale(.9)"/><use href="#pine" transform="translate(288 139) scale(.8)"/>
+ <path d="M-10 173Q194 222 424 164L450 354H0Z"/></g>
+ <g fill="#0c3935"><use href="#pine" transform="translate(2 -23) scale(2.9)"/><use href="#pine" transform="translate(399 -8) scale(2.8)"/>
+ <path d="M0 177Q62 179 129 205Q188 219 273 206L400 176V490H0Z"/>
+ <path d="M266 195Q286 217 303 201L325 195Q297 184 284 167Q276 163 248 159L217 163 189 150 174 123 172 145 165 138 160 108 153 136 137 144 113 149 118 157 137 164 148 173 144 179 159 187 145 209 135 212 156 216 176 188 184 185 181 210 174 215 189 218 193 183 225 185 221 200 210 213 221 217 241 195 242 180 258 198 256 212 270 210Z"/>
+ <circle cx="146" cy="148" r="2" fill="#cce6c9"/></g>
+ </svg>
+ <div class="eyebrow">03 · Woodland</div>
+ <h2 id="forest-title">North woods</h2>
+ <a target="_blank" rel="noopener noreferrer" href="https://www.meshy.ai/subcategory/wild-animals">More wild animals <svg aria-hidden="true"><use href="#go"/></svg></a>
+ </div>
+ <div class="list"></div>
+</section>
+<p class="notice">The illustrations show possible settings. Open Meshy to inspect each community model. Animation previews are separate and need a compatible rig.</p>
+</main>
+<footer class="wrap">
+ <span id="storage">Saved picks stay in this browser.</span>
+ <nav aria-label="Visit a world"><a href="../">On the Wing →</a><a href="../safari/">First Light →</a></nav>
+</footer>
+<dialog aria-labelledby="links-title">
+<h2 id="links-title">Your picks</h2><p>Select and copy these links.</p>
+<textarea readonly rows="8" aria-label="Selected links"></textarea>
+<form method="dialog"><button>Done</button></form>
+</dialog>
+<div id="message" role="status"></div>
+<script>
+const destinations={
+ reef:{
+  models:[
+   ['Sea turtle','foggycobble','realistic-swimming-sea-turtle-01a1f7d6-bba8-7102-b696-3bc651b68276'],
+   ['Oceanic manta ray','bigbro2236','01954a48-1a09-7c1a-97b0-a1c8a635ad21'],
+   ['Parrotfish','danielpiar28','parrot-fish-01a1c706-9142-7586-9372-3ba7d6a5d318'],
+   ['Brown octopus','ashen.willow997','realistic-brown-octopus-model-01a1f193-fd67-7122-8d1f-d9f4001918d6'],
+   ['Plate coral','Atelier Moss','plate-coral-reef-formation-01a1f17d-1bb7-736a-bc8c-466a3b969bec']
+  ],
+  clips:[['Turtle swim 1','sea-turtle/sea-turtle-swim-1'],['Turtle swim 2','sea-turtle/sea-turtle-swim-2']]
+ },
+ cretaceous:{
+  models:[
+   ['Tyrannosaurus rex','HumbleKnoll133','realistic-brown-tyrannosaurus-rex-01a20fb7-197a-7117-96eb-525217f372d4'],
+   ['Triceratops','ashencactus','detailed-triceratops-dinosaur-model-01a20c06-6047-705b-bf49-8ee85cd90e4b'],
+   ['Ankylosaurus','Aria Dalton','armored-gray-ankylosaurus-dinosaur-01a20c06-6032-7675-80d6-efceb6d45d80']
+  ]
+ },
+ forest:{
+  models:[
+   ['Red fox','Drift Studio 63','detailed-red-fox-animal-model-01a2101b-ce00-70ed-b0da-373f5a3d6eb0'],
+   ['White-tailed deer','ufuk','01a1e995-866a-7635-8c9f-91dc4e9a00f3'],
+   ['Gray wolf','Asher Judd','realistic-standing-gray-wolf-01a1f8dc-c72b-74c8-bdb7-abb2c27f4c9c']
+  ],
+  clips:[['Fox','fox'],['Deer','deer'],['Wolf','wolf']]
+ }
+};
+const $=selector=>document.querySelector(selector);
+const elements=[], selected=new Set(), key='other-lives-scout-v1';
+let filter='all',toast;
+const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
+function announce(text){
+ clearTimeout(toast);
+ $('#message').textContent=text;
+ toast=setTimeout(()=>$('#message').textContent='',2400);
+}
+function temporary(){$('#storage').textContent='Picks stay here until you close or reload this page.'}
+for(const [group,{models,clips}] of Object.entries(destinations)){
+ const list=$('#'+group+' .list');
+ for(const [name,author,slug] of models){
+  const row=document.createElement('article');
+  row.className='row';
+  const url='https://www.meshy.ai/posts/'+slug;
+  row.innerHTML='<div class="info"><h3><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+'</a></h3><p>by '+author+'</p></div>'
+    +'<a class="open" aria-label="Open '+name+' on Meshy" href="'+url+'" target="_blank" rel="noopener noreferrer"><span>View on</span>Meshy '+icon('go')+'</a>'
+    +'<button class="save" aria-label="Save '+name+'">'+icon('bookmark')+'<span>Save</span></button>';
+  const save=row.querySelector('button');
+  elements.push({row,save,group,name,url,slug});
+  list.append(row);
+  save.onclick=()=>{
+   if(selected.has(slug))selected.delete(slug);else selected.add(slug);
+   try{localStorage.setItem(key,JSON.stringify([...selected]))}catch{temporary()}
+   render();
+   if(row.hidden)($('.row:not([hidden]) button')||$('#reset')).focus({preventScroll:true});
+  };
+ }
+ if(clips){
+  const block=document.createElement('div');
+  block.className='clips';block.innerHTML='<strong>Animation previews</strong>';
+  for(const [label,path] of clips){
+   const link=document.createElement('a');
+   link.href='https://www.meshy.ai/animation-library/quadruped/'+path;
+   link.target='_blank';link.rel='noopener noreferrer';
+   link.innerHTML=icon('play')+label;
+   block.append(link);
+  }
+  list.append(block);
+ }
+}
+try{
+ const saved=JSON.parse(localStorage.getItem(key)||'[]');
+ if(Array.isArray(saved))for(const {slug} of elements)if(saved.includes(slug))selected.add(slug);
+}catch{temporary()}
+function render(){
+ for(const {slug,save,row,group} of elements){
+  const picked=selected.has(slug);
+  row.hidden=filter==='saved'?!picked:filter!=='all'&&group!==filter;
+  save.setAttribute('aria-pressed',picked);
+  save.querySelector('span').textContent=picked?'Saved':'Save';
+ }
+ for(const id of Object.keys(destinations))$('#'+id).hidden=!$('#'+id+' .row:not([hidden])');
+ for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',filter===b.dataset.filter);
+ $('#number').textContent=selected.size;
+ $('#saved').setAttribute('aria-pressed',filter==='saved');
+ $('#empty').hidden=filter!=='saved'||selected.size>0;
+ $('#copy').disabled=!selected.size;
+ $('#copy').title='Copy all '+selected.size+' saved links';
+}
+function show(group){
+ filter=group;
+ render();
+ const top=$('main').offsetTop-$('.sticky').offsetHeight;
+ if(scrollY>top)scrollTo(0,top);
+}
+for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>show(b.dataset.filter);
+$('#saved').onclick=()=>show(filter==='saved'?'all':'saved');
+$('#reset').onclick=()=>{show('all');$('[data-filter]').focus()};
+$('#copy').onclick=async()=>{
+ const links=elements.filter(e=>selected.has(e.slug)).map(e=>e.name+' — '+e.url);
+ const text=links.join('\n');
+ try{
+  await navigator.clipboard.writeText(text);
+  announce(links.length===1?'Copied 1 Meshy link':'Copied '+links.length+' Meshy links');
+ }catch{
+  const field=$('textarea');field.value=text;
+  $('dialog').showModal();field.focus();field.select();
+ }
+};
+render();
+</script>
+</body>
+</html>
