@@ -2,9 +2,9 @@
 
 ## Current build
 
-The page is a static Three.js r170 application. The main module creates the WebGL renderer, sky, controls, audio and WebXR session. The same chapter text feeds HTML, headset captions and optional speech. The bird module builds each animal from mesh cross sections and primitives. The lead bird stays close to a shared moving viewpoint. Three distant birds circle through the scene.
+The page is a static Three.js r170 application. The main module creates the WebGL renderer, sky, controls, audio and WebXR session. The same chapter text feeds HTML, headset captions and optional speech. The bird module builds shared meshes from cross sections, with animated wing and tail bends. In browser flight, flight.js steers the camera through a repeating volume of cloud wisps generated in clouds.js. The lead bird stays close to a shared moving viewpoint. Three distant birds circle through the scene.
 
-The generated WebP is a single panoramic illustration inspired by the Pacific. Its rear seam blends toward an open-water strip. Expect softness, especially in the headset, and some distortion behind or directly above the viewer. The background has no stereo depth. The original bird mesh is a stylized study with simplified timing. Wind is filtered noise, and voice quality depends on the browser. No field recordings or third-party wildlife assets are included.
+The generated WebP is a single panoramic illustration inspired by the Pacific. Its rear seam blends toward an open-water strip. Expect softness, especially in the headset, and some distortion behind or directly above the viewer. The background has no stereo depth. The original bird mesh is a stylized study with simplified timing. Steering and the swoop are illustrative flight controls. Wind is filtered noise, and voice quality depends on the browser. No field recordings or third-party wildlife assets are included.
 
 ## Production sequence
 

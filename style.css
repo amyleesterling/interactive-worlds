@@ -6,12 +6,12 @@ body {margin:0;background:#175579 url(assets/pacific.webp) center/cover;color:wh
 body::after {content:'';pointer-events:none;background:linear-gradient(#00203b60,transparent 24%,transparent 48%,#00142896),radial-gradient(ellipse at 0 100%,#001c32ad,transparent 55%);z-index:1}
 header,main,aside {position:fixed;z-index:2}
 header,.brand,.controls,button,aside,.label {display:flex;align-items:center}
-header {top:var(--edge);left:var(--edge);right:var(--edge);justify-content:space-between}
+header {top:max(var(--edge),env(safe-area-inset-top));left:var(--edge);right:var(--edge);justify-content:space-between}
 .brand {font:clamp(22px,2vw,34px) Georgia,serif;letter-spacing:-.045em;gap:10px;text-shadow:0 1px 8px #002c4a44}
 svg {width:21px;height:21px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .brand svg {width:42px;height:auto}
 .controls {gap:10px}
-button {font:600 14px system-ui;color:white;justify-content:center;gap:10px;height:46px;min-width:46px;background:#062d4644;backdrop-filter:blur(12px);border:1px solid #ffffff70;border-radius:50px;cursor:pointer;transition:background .2s}
+button {font-family:system-ui,sans-serif;font-weight:600;font-size:14px;color:white;justify-content:center;gap:10px;height:46px;min-width:46px;background:#062d4644;backdrop-filter:blur(12px);border:1px solid #ffffff70;border-radius:50px;cursor:pointer;transition:background .2s}
 button:hover {background:#12446599}
 button:focus-visible {outline:3px solid #ffdb84;outline-offset:4px}
 #audio[aria-pressed=false] .on,#audio[aria-pressed=true] .off {display:none}
@@ -25,9 +25,6 @@ h2 {font-size:clamp(38px,4.5vw,72px)}
 p {font-size:clamp(17px,1.48vw,24px);line-height:1.5;margin:0 0 32px;text-wrap:pretty}
 .primary {background:#baf7e7;border:none;color:#082e3a;height:54px;padding:0 26px;font-size:16px}
 .primary:hover {background:white}
-#story {width:min(530px,80vw);padding:26px;background:#001e33c9;border-radius:20px;backdrop-filter:blur(12px)}
-#story p {font-size:18px;margin-bottom:20px}
-#close {font-size:24px;font-weight:400}
 aside {bottom:10%;right:5%;gap:10px;font-size:14px}
 #center {border:0;background:none;backdrop-filter:none}
 #center svg {width:40px;height:40px;stroke-width:1.1}
@@ -42,15 +39,69 @@ dialog::backdrop {background:#001d33a6}
   main {bottom:6%;width:88%}
   aside {bottom:6%;font-size:12px;gap:2px;flex-direction:column}
   h1 {font-size:15vw}
-  #story {width:100%;padding:18px}
-  #story p {font-size:16px}
-  body:has(#story:not([hidden])) aside {display:none}
   .primary {height:48px;padding:0 18px}
 }
 @media(max-height:530px){
+  body {--edge:12px}
   h1 {font-size:56px}
   h2 {font-size:30px;margin:8px 0}
-  p,#story p {font-size:15px;margin-bottom:12px}
-  #story {max-width:560px}
-  header {top:12px}
+  p {font-size:15px;margin-bottom:12px}
+}
+
+/* Keep the flight controls clear of the bird and iPhone gesture area. */
+body {overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body[data-view="flight"]::after {background:linear-gradient(#00203b66,transparent 25%,transparent 68%,#00142899)}
+body[data-view="flight"] main {width:100%;left:0;bottom:max(5%,env(safe-area-inset-bottom))}
+body[data-view="flight"] #sky {cursor:crosshair}
+body[data-view="flight"] aside {right:var(--edge);top:calc(max(var(--edge),env(safe-area-inset-top)) + 54px);bottom:auto;font-size:0;gap:0}
+#flight .controls {justify-content:center}
+#flight p {font-weight:500;font-size:clamp(14px,1.3vw,16px);text-align:center;margin:0 0 14px;text-shadow:0 1px 5px #001b38,0 0 18px #00243c}
+#study,#close {padding:0 18px;font:600 14px system-ui}
+#flight button:not(.primary),#inspection button {background-color:#04243b94}
+#flight button:hover,#inspection button:hover {background-color:#08283dee}
+#flight .primary:hover,#inspection button[aria-pressed="true"] {background:white;color:#062c39}
+#pause[aria-pressed=false] .on,#pause[aria-pressed=true] .off {display:none}
+button:disabled {opacity:.6;cursor:default}
+#stick {position:fixed;z-index:2;border:1px solid #fffd;background:#11395733;width:106px;height:106px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+#stick div {position:absolute;left:36px;top:36px;width:32px;height:32px;border-radius:50%;background:#c2fff1dd;box-shadow:0 0 10px #0c3f5066}
+body[data-view="study"] aside {display:none}
+body[data-view="study"] main {bottom:max(4%,env(safe-area-inset-bottom));left:4%}
+#story {width:min(440px,92vw);padding:22px;background-color:#03253dec;border-radius:20px}
+#story h2 {font-size:clamp(30px,3.4vw,46px);margin:12px 0}
+#story p {font-size:16px;line-height:1.4;margin-bottom:16px}
+#story .controls {gap:8px}
+#story .primary {height:46px}
+#inspection {display:flex;gap:8px;justify-content:center;align-items:center;position:fixed;bottom:6%;right:4%;pointer-events:none}
+#inspection span {font-size:14px;text-shadow:0 1px 4px #001428;margin-right:4px}
+#inspection button {font-size:24px;font-weight:400}
+#inspection #slow {font-family:system-ui,sans-serif;font-weight:600;font-size:14px;padding:0 14px}
+@media(max-width:980px) and (orientation:portrait) {
+  body[data-view="study"] main {width:92%;bottom:max(2.5%,env(safe-area-inset-bottom))}
+  #story {width:100%;padding:16px}
+  #inspection {position:absolute;bottom:calc(100% + 10px);right:0;width:100%}
+  #story h2 {margin:8px 0}
+  #story p {font-size:clamp(14px,2vh,17px);margin-bottom:12px}
+  #story .primary {height:40px}
+}
+@media(max-height:530px) and (orientation:landscape), (max-width:980px) and (orientation:landscape) {
+  #story {width:43vw;padding:14px;max-height:calc(100dvh - 72px);overflow:auto;pointer-events:auto}
+  #story h2 {font-size:28px;margin:8px 0}
+  #story p {font-size:14px;margin-bottom:10px}
+  #story .primary {height:40px;padding:0 14px}
+  #close {padding:0 12px}
+  body[data-view="study"] main {width:auto;bottom:3%}
+  #inspection span {display:none}
+}
+@media(max-width:420px) {
+  #study {padding:0 13px}
+  #swoop {padding:0 16px}
+  #inspection {gap:5px}
+  #inspection span {font-size:13px}
+  #close {padding:0 12px}
+  #story .controls {gap:6px}
+  #story .primary {padding:0 14px}
+}
+@media(max-width:359px) {
+  #study svg,#swoop svg,.brand svg {display:none}
+  #inspection span {font-size:12px}
 }
