@@ -96,3 +96,17 @@ footer{color:#4b6664}
  #inspect svg,#find svg,#find{display:none}
  .entry{max-width:56%}
 }
+
+@media(max-height:645px) and (orientation:portrait){
+ header{top:12px}
+ main{bottom:max(16px,env(safe-area-inset-bottom))}
+ .tag{font-size:10px}
+ h1{font-size:52px;margin:10px 0}
+ #intro p{font-size:15px;margin-bottom:16px}
+ #begin{height:46px}
+ h2{font-size:27px;margin:6px 0}
+ #fact,#credit{font-size:13px;line-height:1.33}
+ #credit{margin-top:6px}
+ .tools{gap:6px;margin-top:12px}
+ .bookhead h2{font-size:31px}
+}
