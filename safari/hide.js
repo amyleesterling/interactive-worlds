@@ -8,16 +8,18 @@ renderer.xr.enabled=true;
 renderer.xr.setReferenceSpaceType('local');
 const eye=new T.PerspectiveCamera(52,1,.035,600);
 const observer=new T.Group();scene.add(observer);observer.add(eye);
-const land=habitat(scene,renderer,{jeep:false});
+const land=habitat(scene,renderer,{jeep:false,clearing:{x:-5,z:-2.8}});
 land.landscape.position.x=5;
 const {sin,cos,PI}=Math,{clamp,smoothstep,damp}=T.MathUtils;
-let yaw=0,pitch=-.043,drag,zoom=false,started=false;
+let yaw=0,pitch=-.05,drag,zoom=false,started=false;
 function resize(){
  if(renderer.xr.isPresenting)return;
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));
  renderer.setSize(innerWidth,innerHeight);
  eye.aspect=innerWidth/innerHeight;
- eye.fov=(eye.aspect<.85?68:48)/(zoom?2.4:1);
+ // The binocular circle fits the shorter viewport dimension.
+ const aperture=zoom?34:48;
+ eye.fov=Math.min(102,2*Math.atan(Math.tan(aperture*PI/360)/Math.min(1,eye.aspect))*180/PI);
  eye.updateProjectionMatrix();
 }
 addEventListener('resize',resize);
@@ -35,7 +37,7 @@ canvas.onpointermove=e=>{
  yaw=drag[2]+(e.clientX-drag[0])*k;
  pitch=clamp(drag[3]+(e.clientY-drag[1])*k,-1,1);
 };
-$('#find').onclick=()=>{yaw=0;pitch=-.043};
+$('#find').onclick=()=>{yaw=0;pitch=-.05};
 $('#zoom').onclick=()=>{
  zoom=!zoom;
  $('#zoom').setAttribute('aria-pressed',zoom);
@@ -50,33 +52,14 @@ $('#start').onclick=()=>{
  $('span').hidden=false;
 };
 
-// Vary the mantle, relative head size and limb length on each juvenile mesh.
-function juvenile(model,i){
- const mesh=model.display.getObjectByProperty('isSkinnedMesh',true);
- const geo=mesh.geometry,b=geo.boundingBox,h=b.max.y-b.min.y;
- const pos=geo.attributes.position,mid=(b.max.z+b.min.z)/2;
- const colors=[];
- for(let j=0;j<pos.count;j++){
-   const x=pos.getX(j),y=(pos.getY(j)-b.min.y)/h,z=(pos.getZ(j)-mid)/h;
-   const head=smoothstep(z,.44,.59)*smoothstep(y,.58,.74);
-   const back=smoothstep(y,.68,.83)*(1-smoothstep(z,.36,.57))*smoothstep(z,-.35,-.1);
-   pos.setXYZ(j,x*(1+.22*head),b.min.y+h*(y-.065*smoothstep(y,0,.42)+.18*head*(y-.8)+.045*back),mid+h*(z+.19*head*(z-.57)));
-   colors.push(1+.45*back,.94+i*.03+.73*back,.89+i*.06+1.25*back);
- }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- geo.computeVertexNormals();
- mesh.material=mesh.material.clone();
- mesh.material.vertexColors=true;
-}
 const family=[];
 async function arrive(){
  try{
    for(const scale of [1,.46,.42,.49]){
      const m=await animal('cheetah',scale);
-     if(family.length)juvenile(m,family.length);
      family.push(m);land.landscape.add(m.parent);
    }
-   $('#status').textContent='Three cubs are watching one tail. Drag to look around, or bring the grass closer with binoculars.';
+   $('#status').textContent='Three cubs are watching one tail. Drag to look around, or get a closer view with binoculars.';
    $('#start').hidden=false;
    if(await navigator.xr?.isSessionSupported('immersive-vr'))$('#vr').hidden=false;
  }catch(e){$('#status').textContent='The family could not load. Reload to try again.';console.error(e)}
@@ -85,21 +68,23 @@ arrive();
 function play(t){
  family.forEach((m,i)=>{
    if(!i){
-     m.stand(-4.52,-4.4,1.16+.085*sin(t*.35));
+     m.stand(-4.87,-4.94,.99+.055*sin(t*.35));
      m.rig.update(t);return;
    }
-   const u=(t*.33+2.094*i)%(2*PI);
-   const hop=Math.pow(Math.max(0,cos(u*1.0)),28);
-   const x=-.47+(1.03+.19*i)*sin(u),z=-3.45+.54*cos(u)+.14*i;
-   m.stand(x-5,z,Math.atan2((1.03+.19*i)*cos(u),-.54*sin(u)));
-   m.display.position.y=.18*hop;
+   const u=(.48+t*.34+2*PI*i/3)%(2*PI);
+   const hop=Math.pow(Math.max(0,cos(u)),180);
+   const radius=.76+.034*i;
+   const x=-.035+radius*sin(u),z=-3.67+.49*cos(u);
+   m.stand(x-5,z,Math.atan2(radius*cos(u),-.49*sin(u)));
+   m.display.position.y=.125*hop;
    m.display.rotation.x=.23*hop*sin(9*u);
-   m.rig.update(t*1.26+i,.8);
+   const speed=.34*Math.hypot(radius*cos(u),.49*sin(u));
+   m.rig.update(t*1.47+i,speed*m.rig.period/(m.height*m.rig.stride*1.47));
  });
 }
 
 // A separate telephoto render keeps the headset projection and horizon stable.
-const scope=new T.PerspectiveCamera(17,1,.1,600);
+const scope=new T.PerspectiveCamera(24,1,.1,600);
 const target=new T.WebGLRenderTarget(512,512);
 const screen=new T.Mesh(new T.CircleGeometry(.32,64),new T.MeshBasicMaterial({map:target.texture}));
 screen.visible=false;scene.add(screen);

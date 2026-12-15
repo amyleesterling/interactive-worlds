@@ -12,7 +12,7 @@ const {sin,cos,abs} = Math;
 // optional side-to-side bias of ankle Z, optional X midline].
 const gait = {
   zebra:[.63,1.02,.36, [.23,.62,.21,.27,.21,.075],[-.35,.65,-.43,.29,-.41,.075]],
-  cheetah:[.69,.96,.40,[.43,.66,.43,.30,.41,.085],[-.06,.69,-.19,.27,-.18,.085]],
+  cheetah:[.69,.96,.40,[.43,.66,.43,.30,.42,.085,-.055],[-.06,.69,-.19,.27,-.19,.085,.073]],
   lion:[.62,1.19,.33,[.27,.65,.28,.27,.29,.09,-.036],[-.44,.66,-.54,.23,-.53,.09,-.08]],
   'thomsons-gazelle':[.51,.88,.37,[.07,.54,.05,.27,.047,.04,0,.02],[-.19,.575,-.31,.28,-.327,.04,0,.02]],
   'african-buffalo':[.62,1.38,.31,[.18,.68,.17,.27,.18,.09,-.069],[-.61,.72,-.76,.32,-.75,.09,-.091]],
@@ -152,7 +152,7 @@ function repairGazelle(geo,xyz,H,origin){
 // stance, paw speed cancels forward travel. On recovery, the wrist folds
 // forwards and the hock folds backwards. Lift and landing have zero slope.
 function step(leg, cycle, stride, amount, H, bob){
-  const {upper,knee,foot,front,side,mark}=leg;
+  const {upper,knee,foot,front,side,mark,cub}=leg;
   const [z0,y0,kz,ky,az,ay,offset=0]=mark;
   const phase=(cycle+(front ? .76 : 0)+(side>0 ? .5 : 0))%1;
   const contact=.62;
@@ -163,7 +163,7 @@ function step(leg, cycle, stride, amount, H, bob){
   const footY=ay+amount*.106*stride*swing;
   const fraction=(y0-ky)/(y0-ay);
   const kneeZ=kz+side*offset*.5+(footZ-az-side*offset)*fraction+
-    amount*stride*swing*(front ? .133 : -.117);
+    amount*stride*swing*(cub ? .58 : 1)*(front ? .133 : -.117);
   const kneeY=ky+bob*(1-fraction)+(footY-ay)*fraction;
   const restKneeZ=kz+side*offset*.5, restFootZ=az+side*offset;
   const alpha=Math.atan2(restKneeZ-z0,y0-ky)-Math.atan2(kneeZ-z0,y0+bob-kneeY);
@@ -208,7 +208,34 @@ function repairFlanks(geometry){
   }
 }
 
-export function rigAnimal(root,id){
+// Fit the standing cheetah before binding. The source feet align almost
+// perfectly in profile. Stagger the paws and give the hocks more volume.
+// Use the same height transform on the cub's skin and joint centres.
+function fitCheetah(geo,xyz,H,origin,cub,limb){
+  const colors=[];
+  xyz.forEach(([x,y,z],i)=>{
+    const [foot,mix]=limb(i);
+    const front=foot<2;
+    const side=foot%2===0?1:-1;
+    const stance=mix*(1-smoothstep(y,.06,.56));
+    const shin=mix*smoothstep(y,.035,.085)*(1-smoothstep(y,.21,.36));
+    const chest=smoothstep(z,-.04,.18)*(1-smoothstep(z,.29,.47));
+    const head=cub?smoothstep(z,.413,.527)*smoothstep(y,.66,.81):0;
+    const mantle=cub?smoothstep(y,.66,.81)*smoothstep(z,-.25,-.08)*(1-smoothstep(z,.34,.51)):0;
+    const X=x*(1+.23*head)+side*.021*stance;
+    const Y=y+(cub?-.12*Math.min(y,.5)+.18*head*(y-.89)+.02*mantle:0)
+      +(cub?.026:.065)*chest*(1-smoothstep(y,.47,.73))*(1-mix);
+    const Z=z+side*(front?-.055:.073)*stance+shin*.23*(z-(front?.42:-.19))
+      +head*(.2*(z-.57)-.026);
+    geo.attributes.position.setXYZ(i,X*H+origin.x,Y*H+origin.y,Z*H+origin.z);
+    if(cub)colors.push(1+.51*mantle,.99+.78*mantle,.97+1.14*mantle);
+  });
+  if(cub)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+}
+
+export function rigAnimal(root,id,cub=false){
   const original=root.getObjectByProperty('isMesh',true);
   const idle={stride:0,period:1,heading:0,update(){}};
   if(!original || original.isSkinnedMesh) return idle;
@@ -229,7 +256,14 @@ export function rigAnimal(root,id){
     (position.getX(i)-origin.x)/H,(position.getY(i)-origin.y)/H,(position.getZ(i)-origin.z)/H
   ]);
   if(id==='thomsons-gazelle') repairGazelle(geo,xyz,H,origin);
+  const [stride=0,period=1,cut,fore,hind]=gait[id]||[];
+  const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
+  if(id==='cheetah')fitCheetah(geo,xyz,H,origin,cub,limb);
   const skin=new T.SkinnedMesh(geo,original.material);
+  if(cub){
+    skin.material=skin.material.clone();
+    skin.material.vertexColors=true;
+  }
   skin.name=original.name;
   skin.castShadow=original.castShadow;
   skin.receiveShadow=original.receiveShadow;
@@ -243,6 +277,7 @@ export function rigAnimal(root,id){
     const b=new T.Bone();
     b.name=name;
     b.slot=bones.length;
+    if(cub)y-=.12*Math.min(y,.5);
     const pivot=new T.Vector3(x,y,z).multiplyScalar(H).add(origin);
     b.position.copy(pivot);
     if(parent) b.position.sub(parent.pivot);
@@ -259,7 +294,6 @@ export function rigAnimal(root,id){
     jointIndices[j]=a.slot; jointIndices[j+1]=b.slot;
     weights[j]=t*portion; weights[j+1]=(1-t)*portion; weights[j+2]=1-portion;
   }
-  const [stride=0,period=1,cut,fore,hind]=gait[id]||[];
   const legs=[];
   const isElephant=id==='african-elephant';
   let neck,head,tail,tip,trunk,trunkEnd,left,right,ears;
@@ -270,7 +304,7 @@ export function rigAnimal(root,id){
   }else{
     const [nz,ny,hz,hy,tz,ty]=data;
     neck=joint('neck',spine,nz,ny);
-    head=joint('head',neck,hz,hy);
+    head=joint('head',neck,cub?hz-.026:hz,hy);
     if(tz!==undefined){
       tail=joint('tail',spine,tz,ty);
       tip=joint('tail end',tail,tz-.14,ty-.24);
@@ -286,7 +320,6 @@ export function rigAnimal(root,id){
         return joint(side>0?'left ear':'right ear',head,z,y,x);
       });
     }
-    const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
     if(stride) for(const front of [true,false]) for(const side of [1,-1]){
       const mark=front?fore:hind;
       const [base,y,kz,ky,az,ay,bias=0,mid=0]=mark;
@@ -295,7 +328,8 @@ export function rigAnimal(root,id){
       const upper=joint(label,spine,base,y,x);
       const knee=joint(label+' joint',upper,kz+side*bias*.5,ky,x);
       const foot=joint(label+' foot',knee,az+side*bias,ay,x);
-      legs.push({upper,knee,foot,front,side,mark});
+      const rest=cub?mark.map((v,j)=>j%2 && j<=5?v-.12*Math.min(v,.5):v):mark;
+      legs.push({upper,knee,foot,front,side,cub,mark:rest});
     }
     xyz.forEach(([x,y,z],i)=>{
       const [foot,legMix]=limb?limb(i):[];
@@ -317,8 +351,8 @@ export function rigAnimal(root,id){
         const leg=legs[foot];
         const {mark,upper,knee}=leg;
         const ky=mark[3], ay=mark[5];
-        if(y<(ay+ky)*.5) weight(i,leg.foot,1-smoothstep(y,ay-.012,ay+.055),knee,legMix);
-        else weight(i,knee,1-smoothstep(y,ky-.042,ky+.066),upper,legMix);
+        if(y<(ay+ky)*.5) weight(i,leg.foot,1-smoothstep(y,ay-(cub?.034:.012),ay+(cub?.081:.055)),knee,legMix);
+        else weight(i,knee,1-smoothstep(y,ky-(cub?.073:.042),ky+(cub?.095:.066)),upper,legMix);
         return;
       }
       const neckBlend=bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):

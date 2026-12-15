@@ -38,7 +38,7 @@ export async function animal(id,ratio=1) {
   const source=await load(id), copy=source.clone(true);
   users.set(id,1+(users.get(id)||0));
   const parent=new T.Group(), display=new T.Group();
-  const rig=rigAnimal(copy,id);
+  const rig=rigAnimal(copy,id,id==='cheetah' && ratio<.6);
   const bounds=new T.Box3().setFromObject(copy,true);
   const size=bounds.getSize(new T.Vector3());
   const center=bounds.getCenter(new T.Vector3());

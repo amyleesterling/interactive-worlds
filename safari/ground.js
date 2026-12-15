@@ -222,7 +222,7 @@ function shadowField() {
   };
 }
 
-function grass(group,canopy,shadows,seconds) {
+function grass(group,canopy,shadows,seconds,clearing) {
   let seed=9172345;
   function rand() { seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }
   const atlas=grassAtlas(rand);
@@ -284,7 +284,10 @@ function grass(group,canopy,shadows,seconds) {
       const track=smoothstep(wheel,.25,.52)*(.10+.90*smoothstep(offset,.97,2.14));
       const cover=(.23+.77*density)*track;
       if(rand()>cover) continue;
-      const patchHeight=.15+.27*density;
+      // Short grazed grass around the hide, with irregular edges.
+      const coverHeight=clearing ? lerp(.32,1,smoothstep(
+        hypot((x-clearing.x)*1.32,z-clearing.z)+.4*density,3.1,4.4)) : 1;
+      const patchHeight=(.15+.27*density)*coverHeight;
       const h=patchHeight*(.52+rand()*.89)*(.57+.43*track)*(1+.52*smoothstep(offset,6,21))*(1+.52*(1-smoothstep(margin,10,13)));
       const dry=unit(.93-green*.82+(rand()-.6)*.4);
       const shade=.72+rand()*.5;
@@ -422,10 +425,10 @@ function grass(group,canopy,shadows,seconds) {
   };
 }
 
-export function createGround(group,sky) {
+export function createGround(group,sky,clearing) {
   const canopy={value:treeShadows()}, seconds={value:0};
   const shadows=shadowField();
-  const cull=grass(group,canopy,shadows,seconds);
+  const cull=grass(group,canopy,shadows,seconds,clearing);
   terrain(group,canopy,shadows.texture,seconds,sky);
   return elapsed=>{seconds.value=elapsed;cull();};
 }
