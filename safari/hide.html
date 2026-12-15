@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cheetahs &amp; Cubs · Other Lives</title>
 <style>
-body{margin:0;background:#30261d url(assets/dawn.webp) center/cover;color:ivory;font:16px system-ui;overflow:hidden}
+body{margin:0;min-height:100dvh;background:#30261d url(assets/dawn.webp) center/cover no-repeat;color:ivory;font:16px system-ui;overflow:hidden}
 canvas,#glass{position:fixed;inset:0;touch-action:none}#glass{pointer-events:none;background:linear-gradient(#20130577,transparent 23%,transparent 60%,#130e06dd)}
 #glass.zoom{background:radial-gradient(circle closest-side,#0000 90%,#070908e8 98%)}
 header,main{position:fixed;left:5%;right:5%}header{top:5%;display:flex;justify-content:space-between;align-items:center}
@@ -9,15 +9,16 @@ main{bottom:6%;pointer-events:none}button,a{color:inherit;background:#261f17c9;b
 h1{font:normal clamp(40px,6vw,85px)/1 Georgia;letter-spacing:-.05em;margin:.15em 0}
 small{font:bold 11px system-ui;letter-spacing:3px;text-transform:uppercase}p{max-width:510px;line-height:1.5}
 button[aria-pressed=true],#start{background:#ffedae;color:#2c2113}dialog{max-width:min(80%,430px);background:#29281ef5;color:ivory;padding:24px;border:1px solid #fff5;border-radius:16px}
+@media(max-width:450px){button,a{font-size:13px;padding:11px 10px}main{left:2%;right:2%;text-align:center}}
 @media(max-height:500px){p{font-size:13px;margin:6px 0}button,a{padding:8px 12px}main{bottom:3%}}
 </style>
 <canvas aria-label="Drag to look around the grassland"></canvas><div id="glass"></div>
 <header><a href="./">← Safari</a><div><button id="vr" hidden>VR</button> <button id="notes">Field notes</button></div></header>
 <main><section><small>Observation hide · 01</small><h1>Cheetahs &amp; Cubs</h1><p id="status">Finding the family…</p></section>
 <button id="start" hidden>Watch the family</button>
-<span hidden><button id="zoom" aria-pressed="false">Binoculars</button> <button id="find">Find family</button></span></main>
+<span hidden><button id="sound" aria-pressed="false">Sound off</button> <button id="zoom" aria-pressed="false">Binoculars</button> <button id="find">Find family</button></span></main>
 <dialog><small>Acinonyx jubatus</small><p>Watch the tip of the mother’s tail. Cheetahs use that long tail to balance during high-speed turns. Young cubs have a pale mantle along their backs. Can you spot all three?</p>
-<p>This study adapts one adult Meshy model for the cubs. Their proportions, coats and play are illustrative. Dedicated cub scans are still needed.</p>
+<p>The cubs and mother have different proportions, coats and skeletons, adapted from one Meshy model. Their movements are illustrative. Cheetahs sometimes use low branches and rocks as viewpoints.</p>
 <p>Drag to look around. In VR, turn your head and pinch or select to bring up a closer view on a floating screen. Release to lower it.</p>
 <button id="close">Close</button> <a href="credits.html">Credits</a></dialog>
-<script type=module src="hide.js?v=gallery2"></script></html>
+<script type=module src="hide.js?v=acacia"></script></html>

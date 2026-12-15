@@ -346,6 +346,18 @@ function grass(group,canopy,shadows,seconds,clearing) {
       shadows.stamp(sx,sz,2.42*width);
     }
   }
+  // Local cover for the hide. Use the field's atlas, wind and shading.
+  for(const [cx,cz,height,radius] of clearing?.tussocks||[]){
+    for(let i=0;i<64;i++){
+      const a=i*2.4,r=radius*Math.sqrt(rand());
+      const x=cx+r*cos(a),z=cz+.53*r*sin(a);
+      const h=height*(1.26-.51*r/radius)*(.85+.38*rand());
+      tile(x,z);
+      tuft(x,z,h,.42+.47*rand(),.85+.31*rand(),a);
+      stalk(x,z,h*.92,.8,1);
+      shadows.stamp(x,z,h*.6);
+    }
+  }
   const position=new T.Float32BufferAttribute(vertices,3);
   const coords=new T.Float32BufferAttribute(uv,2);
   const plants=new T.Float32BufferAttribute(attributes,4);

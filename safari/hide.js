@@ -1,16 +1,24 @@
 import * as T from '../vendor/three.module.min.js';
 import {habitat} from './habitat.js';
-import {animal} from './wildlife.js';
+import {loadCats} from './cats.js';
+import {hideLand} from './hide-land.js';
+import {playCats} from './play.js';
+
+import {savannaAudio} from './savanna-audio.js';
 
 const $=s=>document.querySelector(s),scene=new T.Scene();
+const audio=savannaAudio($('#sound'));
+const preview=new URLSearchParams(location.search).get('preview')==='1';
 const renderer=new T.WebGLRenderer({canvas:$('canvas'),antialias:true});
 renderer.xr.enabled=true;
 renderer.xr.setReferenceSpaceType('local');
 const eye=new T.PerspectiveCamera(52,1,.035,600);
 const observer=new T.Group();scene.add(observer);observer.add(eye);
-const land=habitat(scene,renderer,{jeep:false,clearing:{x:-5,z:-2.8}});
+const land=habitat(scene,renderer,{jeep:false,clearing:{x:-5,z:-2.8,tussocks:[
+ [-6.15,-3.77,.52,.43],[-4.01,-3.28,.31,.34],[-6.85,-4.56,.45,.52],[-3.07,-4.16,.38,.68]
+]}});
 land.landscape.position.x=5;
-const {sin,cos,PI}=Math,{clamp,smoothstep,damp}=T.MathUtils;
+const {PI}=Math,{clamp,damp}=T.MathUtils;
 let yaw=0,pitch=-.05,drag,zoom=false,started=false;
 function resize(){
  if(renderer.xr.isPresenting)return;
@@ -18,8 +26,8 @@ function resize(){
  renderer.setSize(innerWidth,innerHeight);
  eye.aspect=innerWidth/innerHeight;
  // The binocular circle fits the shorter viewport dimension.
- const aperture=zoom?34:48;
- eye.fov=Math.min(102,2*Math.atan(Math.tan(aperture*PI/360)/Math.min(1,eye.aspect))*180/PI);
+ const aperture=zoom?36:55;
+ eye.fov=Math.min(109,2*Math.atan(Math.tan(aperture*PI/360)/Math.min(1,eye.aspect))*180/PI);
  eye.updateProjectionMatrix();
 }
 addEventListener('resize',resize);
@@ -48,42 +56,22 @@ $('#notes').onclick=()=>$('dialog').showModal();
 $('#close').onclick=()=>$('dialog').close();
 $('#start').onclick=()=>{
  started=true;
+ if(!preview)audio.start();
  $('section').hidden=$('#start').hidden=true;
  $('span').hidden=false;
 };
 
-const family=[];
+let family=[];
 async function arrive(){
  try{
-   for(const scale of [1,.46,.42,.49]){
-     const m=await animal('cheetah',scale);
-     family.push(m);land.landscape.add(m.parent);
-   }
-   $('#status').textContent='Three cubs are watching one tail. Drag to look around, or get a closer view with binoculars.';
+   [family]=await Promise.all([loadCats(scene),hideLand(scene,land.landscape)]);
+   $('#status').textContent='Watch the grass for a surprise, then follow the cub up the acacia. Drag to look around.';
    $('#start').hidden=false;
-   if(new URLSearchParams(location.search).get('preview')==='1'){$('#start').click();document.head.insertAdjacentHTML('beforeend','<style>header,main,#glass{visibility:hidden!important}</style>');}
+   if(preview){$('#start').click();document.head.insertAdjacentHTML('beforeend','<style>header,main,#glass{visibility:hidden!important}</style>');}
    if(await navigator.xr?.isSessionSupported('immersive-vr'))$('#vr').hidden=false;
  }catch(e){$('#status').textContent='The family could not load. Reload to try again.';console.error(e)}
 }
 arrive();
-function play(t){
- family.forEach((m,i)=>{
-   if(!i){
-     m.stand(-4.87,-4.94,.99+.055*sin(t*.35));
-     m.rig.update(t);return;
-   }
-   const u=(.48+t*.34+2*PI*i/3)%(2*PI);
-   const hop=Math.pow(Math.max(0,cos(u)),180);
-   const radius=.76+.034*i;
-   const x=-.035+radius*sin(u),z=-3.67+.49*cos(u);
-   m.stand(x-5,z,Math.atan2(radius*cos(u),-.49*sin(u)));
-   m.display.position.y=.125*hop;
-   m.display.rotation.x=.23*hop*sin(9*u);
-   const speed=.34*Math.hypot(radius*cos(u),.49*sin(u));
-   m.rig.update(t*1.47+i,speed*m.rig.period/(m.height*m.rig.stride*1.47));
- });
-}
-
 // A separate telephoto render keeps the headset projection and horizon stable.
 const scope=new T.PerspectiveCamera(24,1,.1,600);
 const target=new T.WebGLRenderTarget(512,512);
@@ -101,15 +89,16 @@ for(let i=0;i<2;i++){
 $('#vr').onclick=async()=>{
  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
  session.addEventListener('end',()=>{observer.position.y=0;held.clear();screen.visible=false;setTimeout(resize,0)});
+ if(!started)$('#start').click();
  observer.position.y=.78;await renderer.xr.setSession(session);
 };
 let t=0,last=0,height=1.05;
 renderer.setAnimationLoop(now=>{
  const dt=clamp((now-last)/1000,0,.08);last=now;
- if(!$('dialog').open)t+=dt;
- play(t);land.update(t);
+ if(started&&!$('dialog').open)t+=dt;
+ audio.update();playCats(family,t);land.update(t);
  if(!renderer.xr.isPresenting){
-   height=damp(height,started?.61:1.05,3,dt);
+   height=damp(height,started?.81:1.05,3,dt);
    eye.position.set(0,height,0);
    eye.rotation.set(started?pitch:-.18,yaw,0,'YXZ');
  }
