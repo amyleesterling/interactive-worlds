@@ -4,7 +4,7 @@ import {createTrees} from './trees.js';
 import {createJeep} from './jeep.js';
 
 export const eye=1.85;
-export function habitat(scene,renderer) {
+export function habitat(scene,renderer,{jeep=true}={}) {
   scene.background=new T.Color(0xbfd5e4);
   scene.fog=new T.FogExp2(0xe4d6b3,.009);
   const sunlight=new T.DirectionalLight(0xffe6c1,3.25);
@@ -71,7 +71,7 @@ export function habitat(scene,renderer) {
   field.add(landscape);
   const wind=createGround(landscape,skyMap);
   createTrees(landscape,ground);
-  createJeep(field);
+  if(jeep)createJeep(field);
 
   // Match the metre grid beneath the jeep, including the banks of the
   // waterhole. Only rebuild the nearby shadow receiver on cell changes.
