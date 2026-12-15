@@ -18,19 +18,25 @@ article p{font-size:14px}article a{display:inline-block;font-size:14px}footer{pa
 <header><a href="../">OTHER LIVES</a><nav><a href="https://amysterling.org/vr/nursery/">Little Giants</a><a href="../cretaceous/">River trail</a><a href="../safari/">First Light</a><a href="../safari/hide.html">Cheetah hide</a></nav></header>
 <h1>Specimen index</h1>
 <p id="intro"></p>
-<nav><button>Dinosaurs · 15</button><button>Savanna · 35</button><button>Needed</button><button>Little Giants · 9</button><input type="search" placeholder="Find a specimen" aria-label="Filter specimens"></nav>
+<nav><button>Dinosaurs · 15</button><button>Savanna · 35</button><button>Needed</button><button>Little Giants · 13</button><input type="search" placeholder="Find a specimen" aria-label="Filter specimens"></nav>
 <main></main>
 <footer><a href="https://www.meshy.ai/s/XrjF4U">Meshy collection</a> &nbsp; · &nbsp; <a href="../safari/credits.html">Model credits</a> &nbsp; · &nbsp; <a href="https://github.com/amyleesterling/interactive-worlds/blob/main/docs/production.md">Generation prompts</a></footer>
 <script type=module>
 const catalog=await fetch('catalog.json').then(r=>r.json());
-const needs=['Tyrannosaurus rex|Adult, level spine, no costume','Atlantic puffin|Breeding plumage, articulated wings and webbed feet','Cheetah cub|Three distinct coats with silver mantles','Unicorn|Photoreal foal, mare and winged adult','Amargasaurus|Paired cervical spines, separate soft tissue layer','Sea otter|Mother and buoyant pup','Red panda|Articulated paws and tail','Humpback whale|Expandable throat pleats and fluke rig','Flying squirrel|Rigged gliding membrane','Leafy seadragon|Flexible appendages and transparent fins','Elephant calf|Jointed trunk and ears','Red-tailed tropicbird|Flight rig and two flexible streamers'];
+const needs=['Atlantic puffin|Breeding plumage, articulated wings and webbed feet','Cheetah cub|Three distinct coats with silver mantles','Unicorn|Photoreal foal, mare and winged adult','Amargasaurus|Paired cervical spines, separate soft tissue layer','Sea otter|Mother and buoyant pup','Red panda|Articulated paws and tail','Humpback whale|Expandable throat pleats and fluke rig','Flying squirrel|Rigged gliding membrane','Leafy seadragon|Flexible appendages and transparent fins','Elephant calf|Jointed trunk and ears','Red-tailed tropicbird|Flight rig and two flexible streamers'];
 const sets=[catalog.slice(0,15),catalog.slice(15),needs.map(s=>{const [name,note]=s.split('|');return {name,note}})];
 const animals=['Corythoraptor','Ornithomimus','Triceratops'];
 sets.push(['crest','chick','runner','stripe','frill','calf'].map((key,i)=>({
  name:animals[Math.floor(i/2)]+' · '+(i%2?'young':'mother'),note:'54,000 triangles · PBR',image:key+'.webp',
- author:'Other Lives',source:'https://amysterling.org/vr/nursery/assets/'+key+'.glb',
+ author:'Other Lives',source:'https://amysterling.org/vr/nursery/assets/rigs/'+key+'.glb',
  license:'Original generation with Meshy. Check account terms before redistribution.'
 })));
+for(const name of ['Amber','Cinnamon','Pepper','Honey']){
+ const key=name.toLowerCase();
+ sets[3].push({name:'T. rex · '+name,note:(key==='amber'?'65,000':'40,000')+' triangles · PBR',image:key+'.webp',
+  author:'Other Lives',source:'https://amysterling.org/vr/nursery/assets/rigs/'+key+'.glb',
+  license:'Original generation with Meshy. Check account terms before redistribution.'});
+}
 for(const [key,name,count] of [['buttress','Mossy conifer snag',10338],['magnolia','Flowering magnolia',16892],['cycad','Cycad with cone',23240]]){
  sets[3].push({name,note:count.toLocaleString()+' triangles · PBR',image:key+'.webp',author:'Other Lives',
   source:'https://amysterling.org/vr/nursery/assets/'+key+'.glb',plant:true,
@@ -40,7 +46,7 @@ let active=location.hash==='#families'?3:0;
 const buttons=document.querySelectorAll('button'),q=document.querySelector('input'),main=document.querySelector('main');
 function draw(){
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
- document.querySelector('#intro').textContent=['Public post previews only. Rig, clips and embedded textures await GLB inspection. Try a local export in the River trail field guide.','Inspected browser GLBs. First Light builds poses at runtime. The counts below refer to the files themselves.','Priority models still needed for the documentary and fantasy encounters. See generation prompts below.','Six dinosaurs and three forest specimens. The tour adds a four-bone rig to each dinosaur for breathing, nodding and tail movement. The downloaded GLBs are static.'][active];
+ document.querySelector('#intro').textContent=['Public post previews only. Rig, clips and embedded textures await GLB inspection. Try a local export in the River trail field guide.','Inspected browser GLBs. First Light builds poses at runtime. The counts below refer to the files themselves.','Priority models still needed for the documentary and fantasy encounters. See generation prompts below.','Ten dinosaurs and three forest specimens. Each dinosaur GLB includes a skeleton and skin weights. The tour animates the joints during play.'][active];
  main.replaceChildren();
  for(const r of sets[active]){
  if(![r.name,r.note,r.author].join(' ').toLowerCase().includes(q.value.toLowerCase()))continue;
@@ -51,7 +57,7 @@ function draw(){
  if(active===2)add('br','');
  add('small',r.note||r.faces.toLocaleString()+' triangles');add('h2',r.name);
  if(active===2)continue;
- add('p',r.plant?'Meshy · 3 embedded textures · static scenery':active===3?'Meshy · 3 embedded textures · runtime rig':active===0?r.author+' · '+(r.pbr?'PBR listed':'PBR unconfirmed')+' · '+(r.animated?'Animation flagged':'No animation flagged'):r.skins+' skins · '+r.clips+' clips · '+r.images+' embedded images · '+(r.normal?'Normal map':'No normal map'));
+ add('p',r.plant?'Meshy · 3 embedded textures · static scenery':active===3?'Meshy · 3 embedded textures · embedded skeleton':active===0?r.author+' · '+(r.pbr?'PBR listed':'PBR unconfirmed')+' · '+(r.animated?'Animation flagged':'No animation flagged'):r.skins+' skins · '+r.clips+' clips · '+r.images+' embedded images · '+(r.normal?'Normal map':'No normal map'));
  add('p',r.license);add('a',active?'Source GLB ↗':'View Meshy post ↗').href=r.source;
  }
  if(!main.children.length)main.textContent='No matches in this collection.';
