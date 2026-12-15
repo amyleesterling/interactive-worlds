@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
-import {loadModel} from './cats.js';
+import {loadModel} from './cats.js?v=paws1';
 
 const {sin,cos}=Math;
 const {smoothstep,lerp}=T.MathUtils;
@@ -57,7 +57,9 @@ export async function hideLand(scene,landscape){
  }
  const z=fork.z;
  limb([[-2.09,-.22,z],[-2.07,.61,z],[-2.14,1.22,z],[-2.39,1.83,z-.13],[-2.27,2.42,z-.25]],.273,.132);
- limb([[-2.16,.71,z],[-1.77,.67,z],[-1.56,.58,z],[-.4,-.2,z]],.206,.184);
+ limb([[-2.16,.71,z],[-1.77,.616,z],[-1.45,.56,z],[-1.21,.41,z],[-.4,-.2,z]],.206,.184);
+ // A second fork supports both forepaws as the cub pivots on the limb.
+ limb([[-1.91,.57,z],[-1.56,.584,z+.124],[-1.25,.435,z+.16],[-.92,.1,z+.22]],.17,.125);
  for(let j=0;j<6;j++){
    const a=j*2.4;
    limb([[-2.08,.51,z],[-2.1+.21*cos(a),.12,z+.21*sin(a)],[-2.1+.65*cos(a),-.08,z+.65*sin(a)]],.124,.04);

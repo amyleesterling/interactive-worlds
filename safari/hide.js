@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {habitat} from './habitat.js';
-import {loadCats} from './cats.js';
-import {hideLand} from './hide-land.js';
-import {playCats} from './play.js';
+import {loadCats} from './cats.js?v=paws1';
+import {hideLand} from './hide-land.js?v=paws1';
+import {playCats} from './play.js?v=paws1';
 
 import {savannaAudio} from './savanna-audio.js';
 

@@ -1,5 +1,5 @@
 import {MathUtils} from '../vendor/three.module.min.js';
-import {rock,fork} from './hide-land.js';
+import {rock,fork} from './hide-land.js?v=paws1';
 const {hypot,sin,cos,atan2,PI}=Math;
 const {lerp,smoothstep}=MathUtils;
 const cycle=24;
@@ -29,16 +29,20 @@ const paths=[
   key(20.25,.46,-3.69,1.91),key(22,.46,-3.69,-.78),key(cycle,.46,-3.69,-.78)],
  [key(0,.09,Z,left),key(1.62,fork.base,Z,left),
   key(5.36,-1.56,Z,left,H*.886,'climb'),key(7,-1.56,Z,left,H*.886),
-  key(8.15,-1.56,Z,-.19,H*.825),key(8.74,-1.68,-4.14,-.18,0,'leap'),
+  key(8.15,-1.56,Z,-.19,H*.886),key(8.74,-1.68,-4.14,-.18,0,'leap'),
   key(10.27,-1.68,-4.14,1.54),key(13.87,-.61,-4.27,1.78),
   key(15.63,-.61,-4.27,.85),key(17.85,-.61,-4.27,.85),
   key(19.4,-.61,-4.27,2.62),key(22.58,.09,Z,2.59),key(cycle,.09,Z,left)]
 ];
 const windowed=(t,a,b,c,d)=>smoothstep(t,a,b)*(1-smoothstep(t,c,d));
 const rest=[t=>windowed(t,6.72,7.72,12.23,13.14),()=>0,
- t=>windowed(t,4.82,5.51,7.03,7.57),t=>windowed(t,15.7,16.4,17.16,17.82)];
+ t=>windowed(t,6.11,6.64,7.03,7.57),t=>windowed(t,15.7,16.4,17.16,17.82)];
 const angleDiff=(a,b)=>atan2(sin(b-a),cos(b-a));
 
+// The upper fork levels off so the cub can turn before jumping down.
+function barkHeight(x){
+ return H*.886*MathUtils.clamp((fork.base-x-.035)/(fork.base+1.31),0,1);
+}
 export function playCats(family,time){
  const t=time%cycle;
  family.forEach(({copy,pose,size},i)=>{
@@ -58,18 +62,19 @@ export function playCats(family,time){
      // vertical velocity from both landing heights and gravity (m/s²).
      const height=lerp(a.height,b.height,w)+(leap?4.905*dt*dt*u*(1-u):0);
      let grade=0;
-     if(b.kind==='climb')grade=-atan2(H,fork.base-fork.top)*smoothstep(u,0,.22);
-     if(j===3&&i===3)grade=-atan2(H,fork.base-fork.top)*(1-smoothstep(u,.7,1));
+     const branch=i===3&&j<=2;
+     if(branch)grade=-atan2(barkHeight(x-.19)-barkHeight(x+.19),.38);
      for(let k=1;k<keys.length;k++)if(keys[k].kind==='leap'){
        const start=keys[k-1].t,end=keys[k].t;
        crouch+=windowed(t,start-.42,start-.12,start-.115,start)+.73*windowed(t,end-.03,end+.11,end+.13,end+.42);
      }
      if(i===1)crouch+=.5*(1-smoothstep(t,1.8,2.06)+smoothstep(t,22,23.9));
-     copy.position.set(x,height,z);
+     copy.position.set(x,branch?.5*(barkHeight(x-.19)+barkHeight(x+.19)):height,z);
      copy.rotation.set(grade,a.yaw+w*turn,0,'YXZ');
      const flight=leap?sin(PI*u):0;
      const look=.32*sin(time*1.26+i)+.19*sin(time*2.27-i);
-     pose(time+i,{distance:distance+w*length,speed,sit:rest[i](t),crouch,flight,airTime:leap?u:0,grade,look});
+     pose(time+i,{distance:distance+w*length,speed,sit:rest[i](t),crouch,flight,airTime:leap?u:0,grade,look},
+       {a,b,turn,f:w,slope:branch?barkHeight:null});
      break;
    }
  });
