@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bodaceous Cretaceous · Other Lives</title><meta name="theme-color" content="#113735">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#113735;color:#fff;font:16px system-ui;overflow:hidden;user-select:none}
+canvas,#shade{position:fixed;inset:0;touch-action:none}
+#shade{pointer-events:none;background:linear-gradient(#061e2e77,transparent 20%,transparent 45%,#051f29ed)}
+header,nav,section,footer{display:flex;align-items:center;gap:9px}
+header,footer,main{position:fixed;left:5vw;right:5vw}header{top:max(4vh,env(safe-area-inset-top));justify-content:space-between}
+header a,h1,h2{font:normal clamp(24px,3vw,36px) Georgia;color:inherit;text-decoration:none}
+button{border:1px solid #faffff66;color:inherit;background:#102e34dc;font:600 15px system-ui;cursor:pointer;border-radius:40px;padding:13px 21px;touch-action:none}
+button:hover,button:active,button:focus-visible,.lit{background:#bcffe5;color:#082d2c}
+main{bottom:7vh;pointer-events:none}main button{pointer-events:auto}
+h1,h2{margin:.2em 0;line-height:.95;letter-spacing:-.046em}h1{font-size:min(8vw,12vh);text-shadow:0 2px 25px #001c1c66}h2{font-size:clamp(36px,5vw,70px)}
+small{font:bold 12px system-ui;letter-spacing:.2em;color:#c2ffeb;text-transform:uppercase}
+p{max-width:490px;line-height:1.45;margin:12px 0 20px;text-shadow:0 1px 4px #112}
+footer{bottom:max(4vh,env(safe-area-inset-bottom));justify-content:space-between}
+footer button{padding:12px 0;width:60px;font-size:22px}output{padding:9px 15px;background:#102e34dc;border-radius:24px;text-align:center;font-size:14px}
+dialog{max-width:min(93vw,530px);border:1px solid #afe9da77;background:#0a3135f7;border-radius:24px;padding:26px;color:white;max-height:86dvh}
+dialog::backdrop{background:#051d2588}dialog p{text-shadow:none;font-size:15px}dialog strong{color:#b6ffe6}
+[hidden]{display:none!important}#note{position:fixed;left:50%;transform:translateX(-50%);top:17%;width:max-content;max-width:90%;background:#082e37c9;border-radius:22px;padding:9px 17px;font-size:14px;text-align:center}
+@media(max-width:650px){h1{font-size:12.5vw}button{padding:12px;font-size:14px}header a{font-size:21px}header{left:4vw;right:4vw}footer button{width:46px}footer{left:3vw;right:3vw}output{font-size:12px;padding:8px}p{font-size:15px}nav{gap:5px}}
+@media(max-height:510px){header{top:10px}button{padding:8px 13px}main{bottom:4vh}p{margin:6px 0 9px;max-width:75vw;font-size:14px}h1{font-size:10vh}h1 br{display:none}h1 br:after{content:' '}footer{bottom:6px}}
+</style></head><body>
+<canvas aria-label="Dinosaur safari. Drag to look, use arrow keys or WASD to drive."></canvas><div id="shade"></div>
+<header><a href="../">Other Lives</a><nav><button id="tour" hidden>Tour</button><button id="vr" hidden>Enter VR</button><button id="guide">Field guide</button></nav></header>
+<main><small id="label">66 million years ago</small><h1>Bodaceous <br>Cretaceous</h1><h2 hidden></h2>
+<p id="desc">Meet three dinosaurs along a river in western North America.</p>
+<section><button id="next" class="lit" disabled>Loading…</button><button id="drive" disabled>Free drive</button><button id="center" hidden>Recenter</button></section></main>
+<footer hidden><nav><button data-key="a" aria-label="Steer left">←</button><button data-key="d" aria-label="Steer right">→</button></nav><output></output><nav><button data-key="s" aria-label="Reverse">↓</button><button data-key="w" aria-label="Accelerate" class="lit">↑</button></nav></footer>
+<div id="note" hidden></div>
+<dialog><button id="close" style="float:right">Close</button><small>River trail</small><h2>Field guide</h2>
+<p><strong>Bodaceous</strong> is our playful spelling of <i>bodacious</i>. It means bold, remarkable, or just plain awesome.</p>
+<div id="facts"></div>
+<p>Drag to look. Drive with arrows or WASD. Release to brake. Tap Tour to return to the route. In VR, pinch the wheel and turn it. Pinch the right lever and push or pull. Or use the controller sticks.</p>
+<p>These are artistic reconstructions. Colors and behavior are imagined. <a style="color:#afffe3" href="https://mdt.mt.gov/travinfo/docs/roadsigns/HellCreek1.pdf" target="_blank" rel="noopener">Fossil evidence</a></p></dialog>
+<script type="module" src="main.js"></script></body></html>
