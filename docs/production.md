@@ -1,0 +1,33 @@
+# Other Lives production notes
+
+[Visual inventory](../inventory/) · [Collection](https://www.meshy.ai/s/XrjF4U) · [Existing experience designs](creature-encounters.md)
+
+## Evidence
+
+The index covers all 15 public post previews. Meshy reports quadruped landmarks and a 30 fps animation configuration for ZNMediaProductions’ Triceratops. The detail panel lists CC0 and 298,994 triangular faces. Only an export can confirm joint weights, textures, clip names and usable motion. The Ankylosaurus remesh target is 3,000 triangles. Count triangles in the exported file before budgeting. Triceratops Roam has the stronger close-up preview. Compare both in motion before selecting.
+
+Select **Field guide** in the river trail and choose a species and a self-contained GLB. Rotate the model to align its feet and facing direction. Visit the stop to check scale, texture seams and motion. This local review lasts until reload. The viewer plays clips named idle, stand or breathe and leaves other models at rest. It does not publish the export. Keep the Hell Creek stops restricted to appropriate latest Cretaceous animals. Brontosaurus and Stegosaurus belong in a separate Late Jurassic Morrison setting. Give Amargasaurus its own Early Cretaceous Argentine environment. Exclude the saddled, costumed and cartoon candidates.
+
+The 35 browser assets linked by the [safari roster](../safari/roster.js) have no embedded skins or clips. The safari builds local rigs in motion.js. The cheetah has 4,384 triangles and one embedded image. The hide modifies cloned geometry and coat shading for a juvenile study. [Zebra credit and collection sources](../safari/credits.html). No blanket distribution license was assumed. On the Wing uses a custom bird mesh. [Coco](https://github.com/amyleesterling/cocos-pooping-unicorn-game/blob/HEAD/assets/coco-unicorn.glb) has 180,000 triangles, three embedded images, a normal map, no skins and no clips. Review style and rights before using it for Unicorns VR.
+
+## Source and delivery
+
+Preserve raw exports outside the deployed tree with the original post URL, creator, license evidence, file hash and export date. Export rigged GLB with all clips included when available. Blender 4.3 is available for skeleton checks, retopology, weight transfer and baking. Use a separate working copy. Target 35k, 12k and 3k triangles per hero as an initial test. Preserve eyes, toes, beak and wing silhouettes. Bake base color without lighting, tangent-space normals and roughness to shared UVs at 2K, then compare 1K and 512px variants. Check clip loops, foot slide and bounding boxes on each level. Keep the Three.js delivery path for browser and WebXR. Unity or Unreal can prototype lighting and terrain, but export baked surfaces and geometry explicitly. Engine shaders and interaction logic do not travel in GLB.
+
+## Meshy briefs
+
+Use one animal per export. Supply rights-cleared front, side, rear and three-quarter references of the same individual in matching neutral poses, full frame with margin, even lighting, plain background and no occluding objects. Include a scale reference separately. For every prompt append “Realistic wildlife documentary quality. Single full body, neutral pose, anatomically correct bilateral features. PBR base color, normal and roughness. No scene, lettering, pedestal, cast shadow or props.”
+
+- **Atlantic puffin** — “Adult Fratercula arctica in breeding plumage, black cap and back, white face and belly, dark triangular eye markings, deep laterally compressed orange bill with blue-grey base and yellow ridges, short orange webbed feet. Both wings spread horizontally with separated primary tips, legs clear of belly.” Include bill profile, folded wing, swimming and flight references. Rig shoulder, elbow, wrist, primary fan, neck, jaw, ankles and toes. Deliver waddle, launch, flap, fold, surface entry and underwater stroke.
+- **Cheetah** — “Acinonyx jubatus cub aged ten weeks, silver-grey mantle down nape and upper back, small round black spots, dark tear stripes, rounded ears, relatively large head and broad paws. Four paws planted separately, tail extended in a shallow curve.” Supply three different coat references and a mother for scale. Rig tail in segments and include crouch, pounce, roll, recovery and rest.
+- **Unicorn** — “Young Arabian horse foal with long limbs, short upright mane, pale opalescent hair with subtle violet highlights, single translucent fluted quartz horn centered on forehead, alert ears, soft dark eyes, neutral standing pose.” Supply equine conformation photos and a separate material reference. Export adult and foal separately. Keep crystal and coat materials separate for iridescence.
+- **Tyrannosaurus** — “Adult Tyrannosaurus rex, latest Maastrichtian Hell Creek, robust deep skull, closed mouth, muscular hindquarters, two fingers per hand with palms facing inward, horizontal torso, weight balanced over toes, long heavy tail held off the ground, restrained mottled earth tones.” Supply a museum skeletal side reconstruction and dorsal and facial references. Treat coloration as hypothetical.
+- **Amargasaurus** — “Amargasaurus cazaui, short-necked dicraeosaurid sauropod, paired tall neural spines extending along neck and anterior back, four separated weight-bearing feet, long tapering tail.” Use a published skeletal reconstruction. Model speculative tissue as a removable layer.
+- **Sea otter** — “Enhydra lutris mother floating supine, dense brown fur, pale muzzle, small forepaws and broad webbed hind feet.” Generate the fluffy pup separately.
+- **Red panda** — “Ailurus fulgens, rust guard hairs, white facial markings, black underside, long ringed tail, paws separated for climbing.”
+- **Humpback** — “Megaptera novaeangliae, knobbled rostrum, expandable throat grooves, very long pale pectoral fins spread apart, broad notched flukes.” Supply ventral references.
+- **Flying squirrel** — “Glaucomys sabrinus in symmetrical glide, wrist-to-ankle membranes taut, flat bushy tail, natural eye proportions.” Include folded membrane references.
+- **Leafy seadragon** — “Phycodurus eques, elongated tubular snout, branching leaf-like lobes, delicate transparent dorsal and pectoral fins.” Include macro fin references.
+- **Elephant** — “African savanna elephant calf, broad thin ears, wrinkled grey hide, short relaxed trunk curving forward, two small finger-like projections at tip.” Supply a close view of the trunk tip.
+
+Before release, test touch and keyboard fallback, stationary viewing, hand loss, pinch and controller selection, stereo frame time, readable scale and motion comfort on a physical Quest. Desktop screenshots are insufficient for headset sign-off.

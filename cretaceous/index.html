@@ -33,7 +33,11 @@ dialog::backdrop{background:#051d2588}dialog p{text-shadow:none;font-size:15px}d
 <div id="note" hidden></div>
 <dialog><button id="close" style="float:right">Close</button><small>River trail</small><h2>Field guide</h2>
 <p><strong>Bodaceous</strong> is our playful spelling of <i>bodacious</i>. It means bold, remarkable, or just plain awesome.</p>
-<div id="facts"></div>
+<p><a style="color:#afffe3" href="../inventory/">Specimen index</a> · The default animals are procedural. Preview a textured GLB from your device for this visit. Files stay in your browser.</p>
+<label>Replace <select id="species"><option>Triceratops</option><option>Ankylosaurus</option><option>Tyrannosaurus rex</option></select></label>
+<p><input type="file" accept=".glb" id="model" aria-label="Local GLB" style="max-width:100%"></p>
+<button id="turn">Rotate 90°</button> <button id="view">Visit</button>
+<p role="status" id="result"></p><div id="facts"></div>
 <p>Drag to look. Drive with arrows or WASD. Release to brake. Tap Tour to return to the route. In VR, pinch the wheel and turn it. Pinch the right lever and push or pull. Or use the controller sticks.</p>
 <p>These are artistic reconstructions. Colors and behavior are imagined. <a style="color:#afffe3" href="https://mdt.mt.gov/travinfo/docs/roadsigns/HellCreek1.pdf" target="_blank" rel="noopener">Fossil evidence</a></p></dialog>
 <script type="module" src="main.js"></script></body></html>

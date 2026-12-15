@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Specimen index · Other Lives</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1500px;padding:4vh 5vw;background:#0c201e;color:#f5f3df;font:16px/1.55 system-ui}
+a{color:#bbebce;text-underline-offset:4px}nav,header{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid #ffffff30;padding-bottom:24px}header a:first-child{text-decoration:none;letter-spacing:3px}
+h1,h2{font:normal clamp(44px,6vw,90px)/1 Georgia;margin:.65em 0 .25em;letter-spacing:-.045em}
+h2{font-size:26px;letter-spacing:-.02em;margin:.3em 0}p{max-width:740px;color:#c1d0c7}
+button,input{font:inherit;background:transparent;color:inherit;border:1px solid #688076;border-radius:30px;padding:8px 18px}
+button{cursor:pointer}button[aria-pressed=true],button:hover{background:#c7efbd;color:#143329}input{max-width:100%;margin-left:auto}input::placeholder{color:#adc2b7}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:30px 18px;margin:28px 0}
+article{background:#16302b;border-radius:14px;overflow:hidden;padding-bottom:20px}article>*:not(div,img){margin-inline:18px}
+img,article div{display:block;width:100%;aspect-ratio:1.4;object-fit:contain;background:#101211 center no-repeat;margin-bottom:20px}
+article div{background-image:url(../safari/assets/guide.webp);background-size:700% 500%;aspect-ratio:1}
+small{display:block;color:#edca85;font:600 11px/1.6 system-ui;text-transform:uppercase;letter-spacing:1.5px}
+article p{font-size:14px}article a{display:inline-block;font-size:14px}footer{padding:18px 0;border-top:1px solid #fff3}
+</style>
+<header><a href="../">OTHER LIVES</a><nav><a href="../cretaceous/">River trail</a><a href="../safari/">First Light</a><a href="../safari/hide.html">Cheetah hide</a></nav></header>
+<h1>Specimen index</h1>
+<p id="intro"></p>
+<nav><button>Dinosaurs · 15</button><button>Savanna · 35</button><button>Needed</button><input type="search" placeholder="Find a specimen" aria-label="Filter specimens"></nav>
+<main></main>
+<footer><a href="https://www.meshy.ai/s/XrjF4U">Meshy collection</a> &nbsp; · &nbsp; <a href="../safari/credits.html">Model credits</a> &nbsp; · &nbsp; <a href="https://github.com/amyleesterling/interactive-worlds/blob/main/docs/production.md">Generation prompts</a></footer>
+<script type=module>
+const catalog=await fetch('catalog.json').then(r=>r.json());
+const needs=['Tyrannosaurus rex|Adult, level spine, no costume','Atlantic puffin|Breeding plumage, articulated wings and webbed feet','Cheetah cub|Three distinct coats with silver mantles','Unicorn|Photoreal foal, mare and winged adult','Amargasaurus|Paired cervical spines, separate soft tissue layer','Sea otter|Mother and buoyant pup','Red panda|Articulated paws and tail','Humpback whale|Expandable throat pleats and fluke rig','Flying squirrel|Rigged gliding membrane','Leafy seadragon|Flexible appendages and transparent fins','Elephant calf|Jointed trunk and ears','Red-tailed tropicbird|Flight rig and two flexible streamers'];
+const sets=[catalog.slice(0,15),catalog.slice(15),needs.map(s=>{const [name,note]=s.split('|');return {name,note}})];
+let active=0;
+const buttons=document.querySelectorAll('button'),q=document.querySelector('input'),main=document.querySelector('main');
+function draw(){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
+ document.querySelector('#intro').textContent=['Public post previews only. Rig, clips and embedded textures await GLB inspection. Try a local export in the River trail field guide.','Inspected browser GLBs. First Light builds poses at runtime. The counts below refer to the files themselves.','Priority models still needed for the documentary and fantasy encounters. See generation prompts below.'][active];
+ main.replaceChildren();
+ for(const r of sets[active]){
+ if(![r.name,r.note,r.author].join(' ').toLowerCase().includes(q.value.toLowerCase()))continue;
+ const card=document.createElement('article');main.append(card);
+ function add(tag,value){const e=document.createElement(tag);e.textContent=value;card.append(e);return e}
+ if(active===0){const img=add('img','');img.alt=r.name;img.loading='lazy';img.src=r.image}
+ if(active===1)add('div','').style.backgroundPosition=(r.atlas%7*100/6)+'% '+Math.floor(r.atlas/7)*25+'%';
+ if(active===2)add('br','');
+ add('small',r.note||r.faces.toLocaleString()+' triangles');add('h2',r.name);
+ if(active===2)continue;
+ add('p',active===0?r.author+' · '+(r.pbr?'PBR listed':'PBR unconfirmed')+' · '+(r.animated?'Animation flagged':'No animation flagged'):r.skins+' skins · '+r.clips+' clips · '+r.images+' embedded images · '+(r.normal?'Normal map':'No normal map'));
+ add('p',r.license);add('a',active?'Source GLB ↗':'View Meshy post ↗').href=r.source;
+ }
+ if(!main.children.length)main.textContent='No matches in this collection.';
+}
+buttons.forEach((b,i)=>b.onclick=()=>{active=i;q.value='';draw()});q.oninput=draw;draw();
+</script></html>

@@ -137,3 +137,21 @@ R.setAnimationLoop((now,frame)=>{
  land(t,x,z);R.render(scene,eye)
 });
 $('#drive').disabled=$('#next').disabled=false;$('#next').textContent='Start safari';jeep.visible=false;
+
+import {specimen} from './import.js';
+const pick=$('#species'),file=$('#model'),result=$('#result');
+function report(){result.textContent=herd[pick.selectedIndex].summary||'Procedural preview'}
+pick.onchange=report;
+$('#turn').onclick=()=>{const m=herd[pick.selectedIndex];if(m.summary)m.root.rotation.y+=Math.PI/2};
+$('#view').onclick=()=>{guide.close();visit(pick.selectedIndex)};
+file.onchange=async()=>{
+ const i=pick.selectedIndex;
+ if(!file.files.length)return;
+ file.disabled=pick.disabled=true;result.textContent='Reading model…';
+ try{
+   const model=await specimen(file.files[0],i,herd[i].root.position);
+   scene.remove(herd[i].root);scene.add(model.root);herd[i]=model;
+   report();
+ }catch(error){result.textContent='Could not load model. '+error.message}
+ finally{file.value='';file.disabled=pick.disabled=false}
+};
