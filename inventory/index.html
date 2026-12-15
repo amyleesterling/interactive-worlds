@@ -31,9 +31,9 @@ sets.push(['crest','chick','runner','stripe','frill','calf'].map((key,i)=>({
  author:'Other Lives',source:'https://amysterling.org/vr/nursery/assets/rigs/'+key+'.glb',
  license:'Original generation with Meshy. Check account terms before redistribution.'
 })));
-for(const name of ['Amber','Cinnamon','Pepper','Honey']){
+for(const name of ['Amber','Cobalt','Cinnamon','Pepper','Honey']){
  const key=name.toLowerCase();
- sets[3].push({name:'T. rex · '+name,note:(key==='amber'?'65,000':'40,000')+' triangles · PBR',image:key+'.webp',
+ sets[3].push({name:'T. rex · '+name,note:(['amber','cobalt'].includes(key)?'65,000':'40,000')+' triangles · PBR',image:key+(key==='cobalt'?'.png':'.webp'),
   author:'Other Lives',source:'https://amysterling.org/vr/nursery/assets/rigs/'+key+'.glb',
   license:'Original generation with Meshy. Check account terms before redistribution.'});
 }
@@ -61,7 +61,7 @@ let active=location.hash==='#families'?3:0;
 const buttons=document.querySelectorAll('button'),q=document.querySelector('input'),main=document.querySelector('main');
 function draw(){
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
- document.querySelector('#intro').textContent=['Public post previews only. Rig, clips and embedded textures await GLB inspection. Try a local export in the River trail field guide.','Inspected browser GLBs. First Light builds poses at runtime. The counts below refer to the files themselves.','Priority models still needed for the documentary and fantasy encounters. See generation prompts below.','Thirty-nine dinosaurs and three forest specimens. Each dinosaur GLB includes a skeleton and skin weights. The tour animates the joints during play.'][active];
+ document.querySelector('#intro').textContent=['Public post previews only. Rig, clips and embedded textures await GLB inspection. Try a local export in the River trail field guide.','Inspected browser GLBs. First Light builds poses at runtime. The counts below refer to the files themselves.','Priority models still needed for the documentary and fantasy encounters. See generation prompts below.','Forty dinosaurs and three forest specimens. Each dinosaur GLB includes a skeleton and skin weights. The tour animates the joints during play.'][active];
  main.replaceChildren();
  for(const r of sets[active]){
  if(![r.name,r.note,r.author].join(' ').toLowerCase().includes(q.value.toLowerCase()))continue;
