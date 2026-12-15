@@ -61,6 +61,7 @@ async function arrive(){
    }
    $('#status').textContent='Three cubs are watching one tail. Drag to look around, or get a closer view with binoculars.';
    $('#start').hidden=false;
+   if(new URLSearchParams(location.search).get('preview')==='1'){$('#start').click();document.head.insertAdjacentHTML('beforeend','<style>header,main,#glass{visibility:hidden!important}</style>');}
    if(await navigator.xr?.isSessionSupported('immersive-vr'))$('#vr').hidden=false;
  }catch(e){$('#status').textContent='The family could not load. Reload to try again.';console.error(e)}
 }

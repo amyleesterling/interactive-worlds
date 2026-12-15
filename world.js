@@ -270,6 +270,8 @@ function show(index, destination='intro'){
   narrate();
 }
 get('start').onclick = ()=>show(-1,'flight');
+const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
+if(galleryPreview){document.documentElement.classList.add('gallery-preview');document.head.insertAdjacentHTML('beforeend','<style>header,main,aside,#stick{visibility:hidden!important}</style>');}
 get('study').onclick = ()=>show(0);
 get('back').onclick = ()=>show(step-1);
 get('next').onclick = ()=>show(step+1,'flight');
@@ -406,3 +408,5 @@ renderer.setAnimationLoop((now,frame)=>{
   flyPast(time);
   renderer.render(scene,camera);
 });
+
+if(galleryPreview)show(-1,'flight');

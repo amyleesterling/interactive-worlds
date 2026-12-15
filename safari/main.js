@@ -159,6 +159,8 @@ $('next').onclick=()=>change(1);
 $('begin').onclick=()=>{
   exploring=true;setPause(false);center();refresh();speak();
 };
+const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
+if(galleryPreview){document.head.insertAdjacentHTML('beforeend','<style>header,main,#hint,#status{visibility:hidden!important}</style>');exploring=true;setPause(false);}
 function change(delta){
   if(delta===1 && manual){autoDrive();return;}
   select(requested+delta);
