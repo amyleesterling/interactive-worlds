@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {tourAudio} from '../safari/tour-audio.js';
 import {recordings} from '../safari/recordings.js';
+import {roster} from '../safari/roster.js';
 import {safariNature} from '../safari/safari-nature.js';
 import {pool} from '../safari/trees.js';
 
@@ -34,6 +37,61 @@ class Context {
   source(name){return this.sources.find(s=>s.buffer.path.endsWith('/'+name+'.mp3'));}
 }
 const response=async url=>({ok:true,arrayBuffer:async()=>url.pathname});
+
+test('every field note ships with its own recording',()=>{
+  const dir=new URL('../safari/assets/voice/',import.meta.url);
+  assert.deepEqual(recordings,roster);
+  assert.deepEqual(readdirSync(dir).filter(n=>n.endsWith('.mp3')).sort(),roster.map(id=>id+'.mp3').sort());
+  const hashes=new Set();
+  for(const id of roster){
+    const data=readFileSync(new URL(id+'.mp3',dir));
+    assert.ok(data.length>4096,id+' recording is empty or truncated');
+    const hash=createHash('sha256').update(data).digest('hex');
+    assert.ok(!hashes.has(hash),id+' duplicates another recording');
+    hashes.add(hash);
+  }
+});
+
+test('guide notes can play separately, switch and finish without unmuting the tour',async t=>{
+  const ctx=new Context(),ended=[];
+  const originalFetch=globalThis.fetch;
+  t.after(()=>{delete globalThis.window;delete globalThis.document;globalThis.fetch=originalFetch;});
+  globalThis.document=Object.assign(new EventTarget(),{hidden:false});
+  globalThis.window={AudioContext:class{constructor(){return ctx;}}};
+  globalThis.fetch=response;
+  const audio=tourAudio({setAttribute(){}},false);
+  await audio.narrate('lion');
+  assert.equal(ctx.sources.length,0);
+  await audio.narrate('lion',()=>ended.push('lion'));
+  assert.equal(ctx.sources.length,1);
+  assert.equal(ctx.state,'running');
+  const late=ctx.source('lion').onended;
+  await audio.narrate('giraffe',()=>ended.push('giraffe'));
+  assert.ok(ctx.source('lion').stopped);
+  late();
+  assert.deepEqual(ended,['lion']);
+  ctx.source('giraffe').onended();
+  assert.deepEqual(ended,['lion','giraffe']);
+  assert.equal(ctx.state,'suspended');
+  audio.set(true);
+  await audio.narrate('zebra');
+  const background=ctx.source('first-light').output.output;
+  assert.equal(background.gain.value,1);
+  audio.set(false);
+  await audio.narrate('cape-porcupine',()=>ended.push('porcupine'));
+  assert.equal(background.gain.value,0);
+  assert.equal(ctx.source('cape-porcupine').output,ctx.destination);
+  document.hidden=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(ctx.source('cape-porcupine').stopped);
+  assert.equal(ctx.state,'suspended');
+  assert.deepEqual(ended,['lion','giraffe','porcupine']);
+  document.hidden=false;
+  audio.set(true);
+  assert.equal(background.gain.value,1);
+  assert.equal(ctx.sources.filter(s=>s.loop).length,4);
+  audio.set(false);
+});
 
 test('preview stays silent, interruptions invalidate pending speech, score and birds duck and recover',async t=>{
   const contexts=[],speech=[];

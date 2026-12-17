@@ -5,7 +5,8 @@ import {recordings} from './recordings.js';
 // A single gesture unlocks the score, birdsong and guide, including on iOS.
 // The preview never opens an audio context. No visitor can generate speech.
 export function tourAudio(button,preview){
-  let nature,ctx,music,spoken,request,session,enabled=false,sequence=0,selected=null;
+  let nature,ctx,music,background,spoken,request,session,enabled=false,sequence=0;
+  let guideDone=null,usingDevice=false;
   const Audio=window.AudioContext||window.webkitAudioContext;
   const synth=window.speechSynthesis;
   const visible=()=>session ? session.visibilityState==='visible' : !document.hidden;
@@ -30,29 +31,41 @@ export function tourAudio(button,preview){
     }catch{console.warn('Web Audio unavailable');}
   }
   function start(){
+    // Guide entries can play on their own while the tour remains muted.
+    background=ctx.createGain();
+    background.gain.value=1;
+    background.connect(ctx.destination);
     music=ctx.createGain();
     music.gain.value=scoreLevel;
-    music.connect(ctx.destination);
-    nature=safariNature(ctx);
+    music.connect(background);
+    nature=safariNature(ctx,background);
     decode('first-light.mp3').then(buffer=>{
       const score=ctx.createBufferSource();
       score.buffer=buffer;score.loop=true;
       score.connect(music);score.start();
     }).catch(()=>console.warn('Safari score unavailable'));
   }
+  function finish(){
+    request=null;spoken=null;usingDevice=false;speaking(false);
+    const done=guideDone;
+    guideDone=null;
+    if(done&&!enabled)ctx?.suspend().catch(()=>{});
+    done?.();
+  }
   function stop(){
     ++sequence;
-    request?.abort();request=null;
-    if(spoken){spoken.onended=null;spoken.stop();spoken=null;}
-    if(selected)synth?.cancel();
-    selected=null;speaking(false);
+    request?.abort();
+    if(spoken){spoken.onended=null;spoken.stop();}
+    if(usingDevice)synth?.cancel();
+    finish();
   }
-  async function narrate(id){
+  async function narrate(id,afterGuideNote=null){
     stop();
-    if(!enabled||!id||!visible())return;
-    selected=id;
+    if(preview||!id||!visible()||(!enabled&&!afterGuideNote))return afterGuideNote?.();
+    guideDone=afterGuideNote;
+    if(afterGuideNote)unlock();
     const turn=sequence;
-    const done=()=>{if(turn===sequence){spoken=null;selected=null;speaking(false);}};
+    const done=()=>{if(turn===sequence)finish();};
     if(ctx&&recordings.includes(id)){
       request=new AbortController();
       try{
@@ -72,9 +85,11 @@ export function tourAudio(button,preview){
     if(local)line.voice=local;
     line.onstart=()=>{if(turn===sequence)speaking(true);};
     line.onend=line.onerror=done;
+    usingDevice=true;
     synth.speak(line);
   }
   function sync(){
+    if(background)background.gain.value=enabled?1:0;
     if(enabled&&visible()){
       unlock();
       if(ctx&&!music)start();

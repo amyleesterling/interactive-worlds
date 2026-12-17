@@ -11,11 +11,11 @@ const groupOf = id => {
   return 'Mammal';
 };
 
-export function fieldGuide(select,stopSound) {
+export function fieldGuide(select,sound) {
   const book = $('book'), pages = $('guide-pages'), grid = $('grid');
   const search = $('guide-search'), filter = $('guide-filter'), results = $('guide-results');
   const sightings = new Set();
-  let current = -1;
+  let current = -1, playing = null;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if(Array.isArray(saved)) for(const id of saved) if(roster.includes(id)) sightings.add(id);
@@ -25,7 +25,23 @@ export function fieldGuide(select,stopSound) {
   const entries = roster.map((id,i)=>{
     const info = species[id], group = groupOf(id);
     const card = $('guide-page').content.firstElementChild.cloneNode(true);
-    const drive = card.querySelector('button'), link = card.querySelector('a');
+    const drive = card.querySelector('.drive'), link = card.querySelector('a');
+    const listen = card.querySelector('.listen');
+    function showPlayback(active) {
+      listen.classList.toggle('playing',active);
+      listen.querySelector('span').textContent = active ? 'Stop' : 'Listen';
+      listen.setAttribute('aria-label',(active?'Stop narration for ':'Listen to ')+info.name);
+    }
+    showPlayback(false);
+    listen.onclick = ()=>{
+      if(playing===id){sound.stop();return;}
+      playing=id;
+      showPlayback(true);
+      sound.narrate(id,()=>{
+        showPlayback(false);
+        if(playing===id)playing=null;
+      });
+    };
     card.querySelector('.guide-number').textContent = String(i+1).padStart(2,'0')+'  ·  '+group;
     card.querySelector('h3').textContent = info.name;
     card.querySelector('em').textContent = info.latin;
@@ -38,7 +54,7 @@ export function fieldGuide(select,stopSound) {
     drive.dataset.id = id;
     drive.onclick = ()=>{close();select(i);};
     grid.append(card);
-    return {id,group,card,drive,keywords:normalize(info.name+' '+info.latin+' '+id)};
+    return {id,group,card,drive,listen,keywords:normalize(info.name+' '+info.latin+' '+id)};
   });
   function refresh(){
     $('tally').textContent = sightings.size+' / '+roster.length+' seen';
@@ -61,6 +77,7 @@ export function fieldGuide(select,stopSound) {
       const allowed = choice==='all' || choice===entry.group ||
         (choice==='seen' && sightings.has(entry.id)) || (choice==='unseen' && !sightings.has(entry.id));
       entry.card.hidden = !(allowed && entry.keywords.includes(query));
+      if(entry.card.hidden && playing===entry.id)sound.stop();
       if(!entry.card.hidden) matches++;
     }
     results.hidden = !query && choice==='all';
@@ -75,14 +92,16 @@ export function fieldGuide(select,stopSound) {
   }
   function open(){
     if(book.open) return;
-    stopSound();
+    sound.stop();
     refresh();
     clear();
     book.showModal();
     const currentCard = entries[current]?.card;
     if(currentCard) currentCard.scrollIntoView({block:'start',behavior:'instant'});
   }
-  function close(){if(book.open) book.close();}
+  function stopNote(){if(playing)sound.stop();}
+  function close(){if(book.open){stopNote();book.close();}}
+  book.addEventListener('close',stopNote);
   function mark(position){
     if(!roster[position]) return;
     current = position;
@@ -111,13 +130,14 @@ export function fieldGuide(select,stopSound) {
     }
   };
   grid.onkeydown = e=>{
-    if(!e.target.dataset.id || !['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    if(!e.target.matches('button') || !['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
     e.preventDefault();
     const visible = entries.filter(entry=>!entry.card.hidden);
-    const i = visible.findIndex(entry=>entry.drive===e.target);
+    const control = e.target.matches('.listen')?'listen':'drive';
+    const i = visible.findIndex(entry=>entry[control]===e.target);
     const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     const next = {ArrowDown:i+columns,ArrowUp:i-columns,ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:visible.length-1};
-    visible[next[e.key]]?.drive.focus();
+    visible[next[e.key]]?.[control].focus();
   };
   book.onclick = e=>{
     if(e.target!==book) return;

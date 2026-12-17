@@ -8,8 +8,8 @@ import {headset} from './xr.js';
 import {createDrive} from './drive.js';
 import {createControls} from './controls.js';
 import {drawMap} from './map.js';
-import {tourAudio} from './tour-audio.js?v=sunrise1';
-import {fieldGuide} from './guide.js';
+import {tourAudio} from './tour-audio.js?v=chima1';
+import {fieldGuide} from './guide.js?v=chima1';
 
 const $=id=>document.getElementById(id);
 const {clamp}=T.MathUtils;
@@ -45,7 +45,7 @@ const controls=createControls(seat);
 const road=createDrive(park.landscape,()=>group?.others||[]);
 const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
 const sound=tourAudio($('audio'),galleryPreview);
-const notebook=fieldGuide(select,sound.stop);
+const notebook=fieldGuide(select,sound);
 let backdrop=scene.background;
 const guide=$('book');
 const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{

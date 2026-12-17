@@ -10,9 +10,9 @@
   <link rel="icon" href="data:,">
   <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
-  <link rel="stylesheet" href="style.css?v=dawn3">
+  <link rel="stylesheet" href="style.css?v=chima1">
   <link rel="stylesheet" href="driver.css?v=dawn3">
-  <script type="module" src="main.js?v=sunrise1"></script>
+  <script type="module" src="main.js?v=chima1"></script>
 </head>
 <body>
   <canvas id="scene" tabindex="0" aria-label="Safari. Drag to look around. Use left and right arrows to switch animals. Pinch or scroll to zoom."></canvas>
@@ -103,12 +103,16 @@
         <i aria-hidden="true"></i>
         <div class="species-label">
           <span class="guide-number"></span><span class="guide-check"></span>
-          <h3></h3><em></em>
+          <h3></h3>
+          <a target="_blank" rel="noopener noreferrer"><em></em><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
         </div>
         <p></p>
         <div class="guide-links">
-          <a target="_blank" rel="noopener noreferrer">Source <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
-          <button></button>
+          <button class="listen" type="button">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3 16 10 5 17Z"/><rect x="4" y="4" width="12" height="12" rx="2"/></svg>
+            <span>Listen</span>
+          </button>
+          <button class="drive" type="button"></button>
         </div>
       </article>
     </template>
