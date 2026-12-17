@@ -320,6 +320,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   enter.onclick=async()=>{
     let requested;
     try{
+      options.onRequest?.();
       requested=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
       camera.position.set(0,0,0);camera.rotation.set(0,0,0);
       if(!sheets.dash){
@@ -337,6 +338,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     }catch(e){
       if(requested)await requested.end().catch(()=>{});
       leave();
+      options.onDenied?.();
       status.textContent='VR could not start. Open the full page in your headset and allow immersive access.';
     }
   };

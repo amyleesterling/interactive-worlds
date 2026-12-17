@@ -2,57 +2,154 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tourAudio} from '../safari/tour-audio.js';
 import {recordings} from '../safari/recordings.js';
+import {safariNature} from '../safari/safari-nature.js';
+import {pool} from '../safari/trees.js';
 
-test('preview stays silent, interruptions invalidate pending speech, score ducks and recovers',async t=>{
-  const sources=[],levels=[],speech=[];
-  const gain={setTargetAtTime(level){levels.push(level);}};
-  class AudioContext {
-    sampleRate=100;
-    currentTime=0;
-    destination={};
-    createGain(){return {gain,connect(target){return target;}};}
-    createBiquadFilter(){return {frequency:{},connect(target){return target;}};}
-    createBuffer(){return {getChannelData:()=>new Float32Array(100)};}
-    createBufferSource(){
-      return {connect(target){return target;},start(){sources.push(this);},stop(){this.stopped=true;}};
-    }
-    async resume(){}
-    async suspend(){}
-    async decodeAudioData(buffer){return buffer;}
+class Param {
+  value=0;
+  targets=[];
+  setValueAtTime(v){this.value=v;}
+  linearRampToValueAtTime(v){this.value=v;}
+  setTargetAtTime(v){this.value=v;this.targets.push(v);}
+}
+class Node {
+  connect(target){this.output=target;return target;}
+  disconnect(){this.output=null;}
+}
+class Context {
+  currentTime=0;
+  destination={};
+  sources=[];
+  createGain(){return Object.assign(new Node(),{gain:new Param()});}
+  createStereoPanner(){return Object.assign(new Node(),{pan:new Param()});}
+  createBufferSource(){
+    const {sources}=this;
+    return Object.assign(new Node(),{
+      start(){sources.push(this);},stop(){this.stopped=true;}
+    });
   }
+  async resume(){this.state='running';}
+  async suspend(){this.state='suspended';}
+  async decodeAudioData(path){return {path,duration:53};}
+  source(name){return this.sources.find(s=>s.buffer.path.endsWith('/'+name+'.mp3'));}
+}
+const response=async url=>({ok:true,arrayBuffer:async()=>url.pathname});
+
+test('preview stays silent, interruptions invalidate pending speech, score and birds duck and recover',async t=>{
+  const contexts=[],speech=[];
+  class AudioContext extends Context {constructor(){super();contexts.push(this);}}
   const old=recordings.slice();
   const originalFetch=globalThis.fetch;
   t.after(()=>{
     delete globalThis.window;delete globalThis.document;delete globalThis.SpeechSynthesisUtterance;
     globalThis.fetch=originalFetch;recordings.splice(0,recordings.length,...old);
   });
-  globalThis.document={hidden:false,addEventListener(){}};
+  globalThis.document=Object.assign(new EventTarget(),{hidden:false});
   globalThis.window={AudioContext,speechSynthesis:{
     cancel(){},speak(line){speech.push(line);line.onstart();},
     getVoices(){return [{lang:'en-US'},{lang:'en-ZA'}];}
   }};
   globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
   recordings.splice(0,recordings.length,'zebra');
-  globalThis.fetch=async url=>({ok:true,arrayBuffer:async()=>url.pathname});
+  globalThis.fetch=response;
   const button={setAttribute(){}};
   const preview=tourAudio(button,true);
+  preview.unlock();
   preview.set(true);
   await preview.narrate('zebra');
-  assert.equal(sources.length,0);
+  assert.equal(contexts.length,0);
   const tour=tourAudio(button,false);
+  tour.unlock();
+  const [ctx]=contexts;
+  assert.equal(ctx.sources.length,0);
   tour.set(true);
   const stale=tour.narrate('zebra');
   await tour.narrate('lion');await stale;
   assert.equal(speech[0].voice.lang,'en-ZA');
-  assert.equal(sources.length,2);
-  assert.ok(sources.every(o=>o.loop));
-  assert.equal(levels.at(-1),.075);
+  assert.equal(ctx.sources.length,4);
+  assert.ok(ctx.sources.every(o=>o.loop));
+  const music=ctx.source('first-light').output.gain;
+  const nature=ctx.source('bushveld').output.output.gain;
+  assert.equal(music.value,.052);
+  assert.equal(nature.value,.215);
   speech[0].onend();
-  assert.equal(levels.at(-1),.28);
+  assert.equal(music.value,.16);
+  assert.equal(nature.value,.64);
   await tour.narrate('zebra');
-  assert.match(sources.at(-1).buffer,/voice\/zebra\.mp3$/);
-  assert.equal(levels.at(-1),.075);
+  assert.match(ctx.sources.at(-1).buffer.path,/voice\/zebra\.mp3$/);
+  assert.equal(music.value,.052);
+  assert.equal(nature.value,.215);
+  tour.stop();
+  assert.ok(ctx.source('zebra').stopped);
+  assert.equal(nature.value,.64);
+  await tour.narrate('lion');
+  speech.at(-1).onerror();
+  assert.equal(music.value,.16);
+  assert.equal(nature.value,.64);
+
+  // Transition to and from a headset without layering two sets of loops.
+  const headset=Object.assign(new EventTarget(),{visibilityState:'visible'});
+  tour.setSession(headset);
+  document.hidden=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(ctx.state,'running');
+  headset.visibilityState='visible-blurred';
+  headset.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(ctx.state,'suspended');
+  headset.visibilityState='visible';
+  headset.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(ctx.state,'running');
+  tour.setSession(null);
+  assert.equal(ctx.state,'suspended');
+  document.hidden=false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(ctx.state,'running');
   tour.set(false);
-  assert.ok(sources.at(-1).stopped);
-  assert.equal(levels.at(-1),.28);
+  assert.equal(ctx.state,'suspended');
+  tour.set(true);
+  assert.equal(ctx.state,'running');
+  assert.equal(contexts.length,1);
+  assert.equal(ctx.sources.filter(s=>s.loop).length,4);
+});
+
+test('water follows the Jeep and viewing direction, and disappears in close-up',async t=>{
+  const originalFetch=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  globalThis.fetch=response;
+  const ctx=new Context(),nature=safariNature(ctx);
+  assert.deepEqual(await nature.ready,['bushveld','replies','waterhole']);
+  const shore=ctx.source('waterhole').output.output;
+  const pan=shore.output.pan;
+  nature.position(0,0);
+  assert.equal(shore.gain.value,0);
+  nature.position(pool.x-21,pool.z);
+  assert.equal(shore.gain.value,.5);
+  nature.position(pool.x-11,pool.z);
+  assert.equal(shore.gain.value,1);
+  assert.ok(pan.value>.6);
+  nature.position(pool.x-11,pool.z,Math.PI/2);
+  assert.ok(Math.abs(pan.value)<.01);
+  nature.position(pool.x-11,pool.z,Math.PI);
+  assert.ok(pan.value<-.6);
+  assert.deepEqual(shore.gain.targets,[.5,1]);
+  nature.position(undefined,undefined);
+  assert.equal(shore.gain.value,0);
+  nature.dispose();
+  assert.ok(ctx.sources.every(s=>s.stopped&&!s.output));
+});
+
+test('a missing file or unsupported stereo panning does not silence the habitat',async t=>{
+  const originalFetch=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  globalThis.fetch=url=>url.pathname.endsWith('replies.mp3')?{ok:false,status:404}:response(url);
+  const warn=t.mock.method(console,'warn',()=>{});
+  const ctx=new Context();
+  ctx.createStereoPanner=undefined;
+  const nature=safariNature(ctx);
+  assert.deepEqual(await nature.ready,['bushveld',undefined,'waterhole']);
+  assert.equal(warn.mock.callCount(),1);
+  assert.equal(ctx.sources.length,2);
+  nature.position(pool.x+11,pool.z);
+  assert.equal(ctx.source('waterhole').output.output.gain.value,1);
+  nature.dispose();
 });

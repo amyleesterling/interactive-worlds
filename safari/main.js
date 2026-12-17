@@ -8,7 +8,7 @@ import {headset} from './xr.js';
 import {createDrive} from './drive.js';
 import {createControls} from './controls.js';
 import {drawMap} from './map.js';
-import {tourAudio} from './tour-audio.js';
+import {tourAudio} from './tour-audio.js?v=sunrise1';
 import {fieldGuide} from './guide.js';
 
 const $=id=>document.getElementById(id);
@@ -50,6 +50,8 @@ let backdrop=scene.background;
 const guide=$('book');
 const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
   select, togglePause:pause, isPaused:()=>frozen, isDrivingGesture:()=>gripping,
+  onRequest(){if(!choseSound&&!audio)sound.unlock();},
+  onDenied(){if(!audio)sound.set(false);},
   onMenu(open){menu=open;releaseInputs();if(manual)road.brake();},
   nearby:road.nearby,
   getTrip:()=>({driving:road.driving,manual,speed:stats.speed||0,distance:stats.distance||0,
@@ -273,12 +275,17 @@ $('guide').addEventListener('click',parkNow);
 $('faceAhead').onclick=center;
 
 renderer.xr.addEventListener('sessionstart',()=>{
+  sound.setSession(renderer.xr.getSession());
+  const wasSilent=!audio;
+  startSound();
   exploring=true;
   if(!road.driving)setPause(false);
   releaseInputs();
   center();refresh();
+  if(wasSilent)speak();
 });
 renderer.xr.addEventListener('sessionend',()=>{
+  sound.setSession(null);
   menu=gripping=lockThrottle=false;
   releaseInputs();
   if(road.driving)setPause(true);
@@ -435,5 +442,10 @@ renderer.setAnimationLoop((now,frame)=>{
     camera.rotation.set(focused?0:tilt,focused?0:azimuth,0,'YXZ');
   }
   renderer.render(scene,camera);
+  if(audio){
+    // Use the same world-space right axis as the just-rendered view.
+    const view=(vr?renderer.xr.getCamera():camera).matrixWorld.elements;
+    sound.position(focused?undefined:stats.x,stats.z,stats.heading+Math.atan2(view[2],view[0]));
+  }
   if(current&&park.ready&&!canvas.classList.contains('ready'))canvas.classList.add('ready');
 });

@@ -1,31 +1,39 @@
+import {safariNature} from './safari-nature.js';
 import {species} from './species.js';
 import {recordings} from './recordings.js';
 
-// A single gesture unlocks the score, wind and guide, including on iOS.
+// A single gesture unlocks the score, birdsong and guide, including on iOS.
 // The preview never opens an audio context. No visitor can generate speech.
 export function tourAudio(button,preview){
-  let ctx,music,spoken,request,enabled=false,sequence=0,selected=null;
+  let nature,ctx,music,spoken,request,session,enabled=false,sequence=0,selected=null;
   const Audio=window.AudioContext||window.webkitAudioContext;
   const synth=window.speechSynthesis;
-  function level(value){
-    if(music)music.gain.setTargetAtTime(value,ctx.currentTime,value<.2?.08:.48);
+  const visible=()=>session ? session.visibilityState==='visible' : !document.hidden;
+  // At .16 the score sits close to the bushveld's measured -32 LUFS.
+  const scoreLevel=.16;
+  function speaking(on){
+    nature?.speaking(on);
+    if(music)music.gain.setTargetAtTime(on ? .052 : scoreLevel,ctx.currentTime,on ? .08 : .48);
   }
   async function decode(path,signal){
     const response=await fetch(new URL('./assets/'+path,import.meta.url),{signal});
     if(!response.ok)throw Error('Audio unavailable');
     return ctx.decodeAudioData(await response.arrayBuffer());
   }
+  // Unlock during the Enter VR click, before the asynchronous permission
+  // prompt. Do not start fetching tracks until the session actually starts.
+  function unlock(){
+    if(preview||!Audio)return;
+    try{
+      ctx??=new Audio();
+      ctx.resume().catch(()=>{});
+    }catch{console.warn('Web Audio unavailable');}
+  }
   function start(){
-    ctx=new Audio();
     music=ctx.createGain();
-    music.gain.value=.28;
+    music.gain.value=scoreLevel;
     music.connect(ctx.destination);
-    const air=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
-    air.buffer=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate);
-    const noise=air.buffer.getChannelData(0);
-    for(let i=0;i<noise.length;i++)noise[i]=2*Math.random()-1;
-    air.loop=true;filter.frequency.value=570;gain.gain.value=.075;
-    air.connect(filter).connect(gain).connect(ctx.destination);air.start();
+    nature=safariNature(ctx);
     decode('first-light.mp3').then(buffer=>{
       const score=ctx.createBufferSource();
       score.buffer=buffer;score.loop=true;
@@ -37,14 +45,14 @@ export function tourAudio(button,preview){
     request?.abort();request=null;
     if(spoken){spoken.onended=null;spoken.stop();spoken=null;}
     if(selected)synth?.cancel();
-    selected=null;level(.28);
+    selected=null;speaking(false);
   }
   async function narrate(id){
     stop();
-    if(!enabled||!id||document.hidden)return;
+    if(!enabled||!id||!visible())return;
     selected=id;
     const turn=sequence;
-    const done=()=>{if(turn===sequence){spoken=null;selected=null;level(.28);}};
+    const done=()=>{if(turn===sequence){spoken=null;selected=null;speaking(false);}};
     if(ctx&&recordings.includes(id)){
       request=new AbortController();
       try{
@@ -52,7 +60,7 @@ export function tourAudio(button,preview){
         if(turn!==sequence)return;
         spoken=ctx.createBufferSource();spoken.buffer=buffer;
         spoken.connect(ctx.destination);spoken.onended=done;
-        level(.075);spoken.start(ctx.currentTime+.12);
+        speaking(true);spoken.start(ctx.currentTime+.12);
         return;
       }catch{if(turn!==sequence)return;}
     }
@@ -62,26 +70,33 @@ export function tourAudio(button,preview){
     line.lang='en-ZA';line.rate=.94;
     const local=synth.getVoices().find(v=>/^en[-_]ZA$/i.test(v.lang));
     if(local)line.voice=local;
-    line.onstart=()=>{if(turn===sequence)level(.075);};
+    line.onstart=()=>{if(turn===sequence)speaking(true);};
     line.onend=line.onerror=done;
     synth.speak(line);
+  }
+  function sync(){
+    if(enabled&&visible()){
+      unlock();
+      if(ctx&&!music)start();
+    }else{
+      stop();
+      ctx?.suspend().catch(()=>{});
+    }
   }
   function set(on){
     if(preview)return;
     enabled=on;
-    if(!enabled)stop();
-    if(enabled&&Audio&&!ctx){
-      try{start();}catch{console.warn('Web Audio unavailable');}
-    }
-    if(ctx)(enabled&&!document.hidden?ctx.resume():ctx.suspend()).catch(()=>{});
+    sync();
     button.setAttribute('aria-pressed',String(enabled));
-    button.title=(enabled?'Mute':'Play')+' music, narration and wind';
+    button.title=(enabled?'Mute':'Play')+' music, narration and birdsong';
     button.setAttribute('aria-label',button.title);
   }
-  document.addEventListener('visibilitychange',()=>{
-    if(!enabled)return;
-    if(document.hidden)stop();
-    set(true);
-  });
-  return {set,narrate,stop};
+  function setSession(next){
+    session?.removeEventListener('visibilitychange',sync);
+    session=next;
+    session?.addEventListener('visibilitychange',sync);
+    if(enabled)sync();
+  }
+  document.addEventListener('visibilitychange',()=>{if(!session)sync();});
+  return {set,narrate,stop,unlock,setSession,position:(x,z,heading)=>nature?.position(x,z,heading)};
 }
