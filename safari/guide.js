@@ -11,7 +11,7 @@ const groupOf = id => {
   return 'Mammal';
 };
 
-export function fieldGuide(select) {
+export function fieldGuide(select,stopSound) {
   const book = $('book'), pages = $('guide-pages'), grid = $('grid');
   const search = $('guide-search'), filter = $('guide-filter'), results = $('guide-results');
   const sightings = new Set();
@@ -32,6 +32,7 @@ export function fieldGuide(select) {
     card.querySelector('p').textContent = info.note;
     const icon = card.querySelector('i');
     icon.style.backgroundPosition = (i%7)/6*100+'% '+Math.floor(i/7)/4*100+'%';
+    if(id==='cape-porcupine')icon.style.background='url(assets/porcupine.webp) center/contain no-repeat';
     link.href = info.source;
     link.setAttribute('aria-label','Source for '+info.name+' (opens in a new tab)');
     drive.dataset.id = id;
@@ -74,7 +75,7 @@ export function fieldGuide(select) {
   }
   function open(){
     if(book.open) return;
-    window.speechSynthesis?.cancel();
+    stopSound();
     refresh();
     clear();
     book.showModal();

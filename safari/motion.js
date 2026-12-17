@@ -1,3 +1,5 @@
+import {gesture} from './behaviors.js';
+import {porcupine} from './porcupine.js';
 // Runtime rigs for the 35 meshes in the Sunset Safari collection.
 // Mesh-local landmarks are measured in units of standing height, with +Z
 // forward and Y=0 at ground. The clips are illustrative, not motion capture.
@@ -38,7 +40,6 @@ const body = {
   giraffe:[.115,.58,.249,.9,-.226,.525],
   aardvark:[.46,.64,.747,.57,-.47,.578],
   'banded-mongoose':[.92,.72,1.25,.78,-1.14,.68],
-  'cape-porcupine':[.44,.64,.68,.617,-.775,.37],
   'naked-mole-rat':[.636,.60,.918,.714,-.96,.472],
   'striped-grass-mouse':[.54,.62,.92,.648,-.378,.307],
   'nile-monitor':[.81,.55,1.385,.83,-.08,.336],
@@ -186,7 +187,7 @@ function repairFlanks(geometry){
   const {position,normal}=geometry.attributes;
   if(!normal || !geometry.index)return;
   const indices=geometry.index.array;
-  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
+  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3(), average=new T.Vector3();
   for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
     if(Math.abs(x)>.14 && y>.05 && y<.20 && z>-.18 && z<.02 && x*normal.getX(i)<-.1){
@@ -202,7 +203,10 @@ function repairFlanks(geometry){
     const side=(a.x+b.x+c.x)/3;
     const y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3;
     if(Math.abs(side)<.085||y<.045||y>.28||z<-.40||z>.14)continue;
-    if(b.sub(a).cross(c.sub(a)).x*side<0){
+    const face=b.sub(a).cross(c.sub(a));
+    average.fromBufferAttribute(normal,p);
+    average.add(c.fromBufferAttribute(normal,q)).add(c.fromBufferAttribute(normal,r));
+    if(face.dot(average)<0){
       indices[i+1]=r;indices[i+2]=q;
     }
   }
@@ -236,6 +240,7 @@ function fitCheetah(geo,xyz,H,origin,cub,limb){
 }
 
 export function rigAnimal(root,id,cub=false){
+  if(id==='cape-porcupine')return porcupine(root);
   const original=root.getObjectByProperty('isMesh',true);
   const idle={stride:0,period:1,heading:0,update(){}};
   if(!original || original.isSkinnedMesh) return idle;
@@ -296,7 +301,7 @@ export function rigAnimal(root,id,cub=false){
   }
   const legs=[];
   const isElephant=id==='african-elephant';
-  let neck,head,tail,tip,trunk,trunkEnd,left,right,ears;
+  let wings,neck,upperNeck,head,tail,tip,trunk,tongue,left,right,ears;
   if(winged){
     left=joint('left wing',spine,0,.5,.28);
     right=joint('right wing',spine,0,.5,-.28);
@@ -304,14 +309,40 @@ export function rigAnimal(root,id,cub=false){
   }else{
     const [nz,ny,hz,hy,tz,ty]=data;
     neck=joint('neck',spine,nz,ny);
-    head=joint('head',neck,cub?hz-.026:hz,hy);
+    if(id==='giraffe'||bird&&hy-ny>.25){
+      upperNeck=joint('upper neck',neck,(nz+hz)*.5,(ny+hy)*.5);
+    }
+    head=joint('head',upperNeck||neck,cub?hz-.026:hz,hy);
+    const halfWidth=(bounds.max.x-bounds.min.x)/(2*H);
+    if(bird){
+      wings=[-1,1].map(side=>joint(side>0?'left wing':'right wing',spine,
+        nz-.08,ny-.06,side*.45*halfWidth));
+    }
+    if(id==='nile-monitor'){
+      tongue=new T.Group();
+      tongue.position.set(.004,.897-hy,1.896-hz).multiplyScalar(H);
+      const material=new T.MeshStandardMaterial({color:0x492535});
+      for(const side of [0,-1,1]){
+        const length=side?.13:.24;
+        const geo=new T.CylinderGeometry(.003*H,.009*H,length*H,10);
+        geo.rotateX(Math.PI/2).translate(0,0,length*H*.5);
+        const part=new T.Mesh(geo,material);
+        part.userData.privateMaterial=true;
+        if(side){part.position.z=.23*H;part.rotation.y=side*.23;}
+        tongue.add(part);
+      }
+      tongue.visible=false;
+      head.add(tongue);
+    }
     if(tz!==undefined){
       tail=joint('tail',spine,tz,ty);
-      tip=joint('tail end',tail,tz-.14,ty-.24);
+      tip=id==='thomsons-gazelle'?joint('tail end',tail,-.358,.529,.025):
+        joint('tail end',tail,tz-.14,ty-.24);
     }
     if(isElephant){
-      trunk=joint('trunk',head,.47,.61);
-      trunkEnd=joint('trunk end',trunk,.465,.36);
+      trunk=[];
+      for(const [z,y] of [[.47,.61],[.47,.46],[.45,.325],[.39,.206]])
+        trunk.push(joint('trunk '+(trunk.length+1),trunk.at(-1)||head,z,y));
     }
     if(isElephant || id==='zebra' || id==='bat-eared-fox'){
       ears=[-1,1].map(side=>{
@@ -333,13 +364,27 @@ export function rigAnimal(root,id,cub=false){
     }
     xyz.forEach(([x,y,z],i)=>{
       const [foot,legMix]=limb?limb(i):[];
-      if(isElephant && z>.292 && y<.701){
-        const influence=smoothstep(z,.294,.403);
-        if(y<.48) weight(i,trunkEnd,1-smoothstep(y,.295,.427),trunk,influence);
-        else weight(i,trunk,1-smoothstep(y,.525,.677),head,influence);
+      if(isElephant && z>.27 && y<.701 && !legMix){
+        // Keep the lateral tusks rigid with the skull. The tapering end
+        // of the trunk curls back towards the feet in the rest mesh.
+        const center=1-smoothstep(abs(x),.043,.083);
+        const reach=y<.34?1:smoothstep(z,.275,.385);
+        const influence=center*reach;
+        const segment=y>.53?0:y>.394?1:y>.267?2:3;
+        const pivot=[.61,.46,.325,.206][segment];
+        weight(i,trunk[segment],1-smoothstep(y,pivot-.062,pivot+.062),
+          trunk[segment-1]||head,influence);
+        weights[i*4+2]=1-influence;
+        jointIndices[i*4+2]=head.slot;
         return;
       }
       let tailMix=tail?smoothstep(tz-z,-.028,stride ? .092 : .23):0;
+      if(id==='thomsons-gazelle'&&y>.41&&z<-.34&&abs(x-.025)<.026){
+        // The short tuft lies between the hocks, close to the hind legs.
+        const tuft=smoothstep(-z,.34,.364)*smoothstep(y,.41,.46);
+        weight(i,tip,1-smoothstep(y,.48,.557),tail,tuft);
+        return;
+      }
       if(id==='african-buffalo') tailMix*=1-smoothstep(abs(x),.012,.065);
       if(!stride && y<.37) tailMix*=smoothstep(y,.018,.36);
       if(!legMix && tailMix>0){
@@ -355,10 +400,27 @@ export function rigAnimal(root,id,cub=false){
         else weight(i,knee,1-smoothstep(y,ky-(cub?.073:.042),ky+(cub?.095:.066)),upper,legMix);
         return;
       }
+      // Folded wings move only across the outer flanks. Leave a soft
+      // transition to the breast, legs and the base of the neck.
+      if(wings&&z<nz){
+        const cover=smoothstep(abs(x)/halfWidth,.37,.88)*smoothstep(y,.25,ny-.03)*
+          (1-smoothstep(z,nz-.15,nz))*(1-smoothstep(y,ny,ny+.12));
+        if(cover>0){
+          weight(i,wings[Number(x>0)],cover);
+          return;
+        }
+      }
+      if(upperNeck&&y>ny){
+        const u=(y-ny)/(hy-ny);
+        const blend=smoothstep(y,ny,ny+.115)*smoothstep(z,nz-.18,nz+.007);
+        if(u<.72)weight(i,upperNeck,smoothstep(u,.28,.7),neck,blend);
+        else weight(i,head,smoothstep(u,.73,1.03),upperNeck,blend);
+        return;
+      }
       const neckBlend=bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):
         smoothstep(z+.19*(y-ny),nz-.077,nz+.14);
       const skull=bird?smoothstep(y,hy-.052,hy+.056):smoothstep(z,hz-.07,hz+.074);
-      weight(i,head,skull,neck,neckBlend);
+      weight(i,head,skull,neck,neckBlend*smoothstep(y,.09,.34));
       if(ears){
         const amount=isElephant?smoothstep(abs(x),.127,.221)*smoothstep(y,.604,.715)*smoothstep(z,.09,.19)
           :id==='zebra'?smoothstep(y,.886,.94)*smoothstep(abs(x),.026,.05)*smoothstep(z,.41,.48)
@@ -380,10 +442,12 @@ export function rigAnimal(root,id,cub=false){
   original.parent.add(skin);
   original.removeFromParent();
   const restY=spine.position.y;
+  const joints={wings,neck,head,upperNeck,tail,tip,ears,trunk,tongue};
   function update(t,walkAmount=0){
     if(winged){
       const flutter=id==='african-monarch' ? .56 : 1.2;
-      const flap=.23+.75*sin(t*TAU*5.4*flutter)+.12*sin(t*TAU*10.8*flutter);
+      const open=smoothstep(cos(t*1.6),-.74,.42);
+      const flap=.09+.18*open+open*(.6*sin(t*TAU*5.4*flutter)+.1*sin(t*TAU*10.8*flutter));
       left.rotation.z=flap;
       right.rotation.z=-flap;
       return;
@@ -419,12 +483,7 @@ export function rigAnimal(root,id,cub=false){
         ears[n].rotation.x=.096*sin(t*1.73+n)+.32*twitch;
       }
     }
-    if(trunk){
-      trunk.rotation.x=.11*sin(t*1.56);
-      trunk.rotation.z=.185*sin(t*1.17);
-      trunkEnd.rotation.x=.22*sin(t*1.56-1.1);
-      trunkEnd.rotation.z=.11*sin(t*1.17-.6);
-    }
+    gesture(id,t,walk,joints);
   }
   return {stride,period,heading:0,update};
 }

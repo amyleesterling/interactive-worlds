@@ -37,7 +37,7 @@
  #steer button,#gas{min-width:54px;height:46px}
 }
 @media(max-width:700px) and (orientation:landscape){
- .tools{gap:5px} #next,#manual,#inspect{font-size:13px;padding-inline:10px}
+ .tools{gap:5px} #next,#manual,#inspect{font-size:16px;padding-inline:10px}
  #inspect span{display:none} #inspect svg{display:block}
  #journey h2{font-size:22px}
 }
@@ -48,7 +48,7 @@
  #driveHelp{font-size:12px}
  #steer,#stickTools{gap:7px}
  #steer button,#gas{min-width:51px;height:51px}
- #journey #gas{font-size:15px}
+ #journey #gas{font-size:16px}
  #journey[data-manual=true] .route-label{top:max(11vh,73px);padding:9px 14px}
  #journey[data-manual=true] h2{font-size:22px}
 }
@@ -56,7 +56,7 @@
  #next svg,#manual svg{display:none}
  #inspect span{display:none}
  #inspect svg{display:block}
- #manual,#next{font-size:14px;padding-inline:17px}
+ #manual,#next{font-size:16px;padding-inline:13px}
  #inspect{padding:0}
  .tools{gap:clamp(6px,1.8vw,10px)}
  #manual.held{background:var(--mint)}
@@ -65,7 +65,7 @@
  #manual,#next{padding-inline:11px}
  #journey button{padding-inline:10px}
  #steer button,#gas{min-width:43px}
- #journey #finishDrive{font-size:13px}
+ #journey #finishDrive{font-size:16px}
 }
 #pedals{display:flex;gap:8px;align-items:center}
 #journey :is(#gas,#reverse){padding:0;min-width:60px;height:58px;font-size:17px}
@@ -78,9 +78,9 @@
  #journey #faceAhead{width:86px;height:86px;top:max(11vh,73px)}
  #journey[data-manual=true] .route-label{left:auto;right:4%;transform:none;max-width:calc(92vw - 94px);padding:9px 12px}
  #journey[data-manual=true] h2{font-size:18px}
- #journey :is(#gas,#reverse){height:51px;min-width:50px;font-size:15px}
+ #journey :is(#gas,#reverse){height:51px;min-width:50px;font-size:16px}
  #journey #finishDrive{padding-inline:11px}
- #driveHelp{font-size:11px}
+ #driveHelp{font-size:14px}
 }
 @media(orientation:landscape) and (max-width:910px){
  #journey #faceAhead{top:58px;left:3%;width:86px;height:86px}
@@ -88,12 +88,30 @@
 }
 @media(max-width:380px){
  #journey :is(#gas,#reverse,#turnLeft,#turnRight){min-width:43px;height:45px}
- #journey #finishDrive{min-width:0;padding-inline:8px;font-size:13px}
+ #journey #finishDrive{min-width:0;padding-inline:8px;font-size:16px}
 }
 
 .launch{display:flex;align-items:center;gap:10px}
 #explore{padding-inline:20px;height:54px;font-size:16px}
 #explore:disabled{opacity:.58;cursor:progress}
-@media(max-width:380px){.launch{gap:8px}#begin,#explore{padding-inline:14px;font-size:15px}}
+@media(max-width:380px){.launch{gap:8px}#begin,#explore{padding-inline:14px;font-size:16px}}
 @media(max-height:645px) and (orientation:portrait){#explore{height:46px}}
 @media(max-height:540px) and (orientation:landscape){#explore{height:38px}}
+
+@media(max-width:410px){
+  #brand svg, #guide svg{display:none}
+  header{left:3%;right:3%}
+  #guide,#vr{padding-inline:10px}
+  .tools{flex-wrap:wrap;gap:6px}
+  #manual,#next{padding-inline:10px}
+}
+@media(max-width:365px){
+  #find{display:none}
+  #guide span span{display:none}
+  #guide{text-transform:capitalize}
+  header:has(#vr:not([hidden])) #brand{display:none}
+  #begin,#explore{padding-inline:11px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #visit .tools{flex-wrap:wrap;justify-content:flex-end;max-width:50%}
+}

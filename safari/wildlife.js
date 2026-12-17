@@ -1,3 +1,4 @@
+import {encounterDetail} from './detail.js';
 import * as T from '../vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {animalFile} from './roster.js';
@@ -50,6 +51,8 @@ export async function animal(id,ratio=1) {
   copy.traverse(obj=>{
     if(!obj.isMesh)return;
     obj.castShadow=true;
+    if(obj.userData.privateMaterial)return;
+    if(obj.material.map)obj.material.map.anisotropy=8;
     obj.material.roughness=.89;
     obj.material.metalness=0;
     obj.material.side=T.DoubleSide;
@@ -59,16 +62,24 @@ export async function animal(id,ratio=1) {
   pool.scale.set(Math.max(extent.x*2.2,height*.75),1,extent.z*1.24);
   pool.renderOrder=2;
   parent.add(pool,display);
+  const detail=encounterDetail(copy,id);
   return {
-    id,rig,height,extent,parent,display,pool,
+    detail,id,rig,height,extent,parent,display,pool,
     stand(x,z,heading){
       parent.rotation.set(0,heading,0);
       parent.position.set(x,ground(x,z),z);
       pool.position.y=.017;
     },
     dispose(){
+      detail(false);
       parent.removeFromParent();
-      copy.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.dispose();o.geometry.dispose();}});
+      const skeletons=new Set();
+      copy.traverse(o=>{
+        if(o.isSkinnedMesh)skeletons.add(o.skeleton);
+        if(o.isSkinnedMesh||o.userData.privateMaterial)o.geometry.dispose();
+        if(o.userData.privateMaterial)o.material.dispose();
+      });
+      for(const skeleton of skeletons)skeleton.dispose();
       // Models reused in the background stay resident. Release large texture
       // allocations for species the visitor has moved past.
       users.set(id,users.get(id)-1);

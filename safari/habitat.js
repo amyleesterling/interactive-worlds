@@ -28,11 +28,13 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
   const field=new T.Group();
   scene.add(field);
   // Share the same-origin image request with the CSS loading background.
-  const skyMap=new T.TextureLoader().setCrossOrigin(undefined).load('assets/dawn.webp');
+  let waiting=2;
+  const loaded=()=>{waiting--;};
+  const skyMap=new T.TextureLoader().setCrossOrigin(undefined).load('assets/dawn.webp',loaded,undefined,loaded);
   skyMap.colorSpace=T.SRGBColorSpace;
   skyMap.generateMipmaps=false;
   skyMap.minFilter=T.LinearFilter;
-  const plate=new T.TextureLoader().load('assets/plain.webp');
+  const plate=new T.TextureLoader().load('assets/plain.webp',loaded,undefined,loaded);
   plate.colorSpace=T.SRGBColorSpace;
   const sky=new T.Mesh(new T.SphereGeometry(500,64,32),new T.ShaderMaterial({
     uniforms:{sky:{value:skyMap},plate:{value:plate}},
@@ -98,7 +100,7 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
   const pollen=new T.Points(motes,new T.PointsMaterial({color:0xffedb9,size:.013,opacity:.53,transparent:true,depthWrite:false}));
   field.add(pollen);
   const up = new T.Vector3(0,1,0);
-  return {field,landscape,update(t){
+  return {field,landscape,get ready(){return waiting===0;},update(t){
     const angle=landscape.rotation.y;
     const {x,z}=landscape.position;
     alignShadows(-x*Math.cos(angle)+z*Math.sin(angle),-x*Math.sin(angle)-z*Math.cos(angle));

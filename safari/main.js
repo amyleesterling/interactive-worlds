@@ -8,6 +8,7 @@ import {headset} from './xr.js';
 import {createDrive} from './drive.js';
 import {createControls} from './controls.js';
 import {drawMap} from './map.js';
+import {tourAudio} from './tour-audio.js';
 import {fieldGuide} from './guide.js';
 
 const $=id=>document.getElementById(id);
@@ -42,7 +43,9 @@ let pending=null, manual=false, menu=false, gripping=false, lockThrottle=false, 
 let stats={};
 const controls=createControls(seat);
 const road=createDrive(park.landscape,()=>group?.others||[]);
-const notebook=fieldGuide(select);
+const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
+const sound=tourAudio($('audio'),galleryPreview);
+const notebook=fieldGuide(select,sound.stop);
 let backdrop=scene.background;
 const guide=$('book');
 const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
@@ -68,36 +71,23 @@ resize();
 addEventListener('resize',resize);
 function center(){
   azimuth=0;tilt=0;zoom=1;auto=true;
-  spin=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? -.16 : -1.22;
+  spin=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? -.16 : current?.id==='cape-porcupine'?-.85:-1.22;
   roll=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? .9 : .08;
   updateFov();
 }
 
-let sound;
+let choseSound=false;
 function speak(){
-  if(!window.speechSynthesis)return;
-  speechSynthesis.cancel();
-  if(!audio||!current||guide.open)return;
-  const n=species[current.id];
-  const voice=new SpeechSynthesisUtterance(n.name+'. '+n.note);
-  voice.lang='en-US';voice.rate=.92;
-  speechSynthesis.speak(voice);
+  if(audio&&!manual&&!road.driving&&!guide.open)sound.narrate(current?.id);
 }
 function toggleSound(){
+  choseSound=true;
   audio=!audio;
-  $('audio').setAttribute('aria-pressed',audio);
-  $('audio').setAttribute('aria-label',audio?'Mute narration and wind':'Play narration and wind');
-  if(audio && !sound && window.AudioContext){
-    sound=new AudioContext();
-    const buffer=sound.createBuffer(1,sound.sampleRate*6,sound.sampleRate);
-    const noise=buffer.getChannelData(0);
-    for(let i=0;i<noise.length;i++)noise[i]=2*Math.random()-1;
-    const air=sound.createBufferSource(), filter=sound.createBiquadFilter(), gain=sound.createGain();
-    air.buffer=buffer;air.loop=true;filter.frequency.value=570;gain.gain.value=.15;
-    air.connect(filter).connect(gain).connect(sound.destination);air.start();
-  }
-  if(audio)sound?.resume();else sound?.suspend();
+  sound.set(audio);
   speak();refresh();
+}
+function startSound(){
+  if(!galleryPreview&&!choseSound&&!audio){audio=true;sound.set(true);}
 }
 $('audio').onclick=toggleSound;
 $('fullscreen').hidden=!document.fullscreenEnabled;
@@ -157,17 +147,18 @@ $('find').onclick=center;
 $('prev').onclick=()=>change(-1);
 $('next').onclick=()=>change(1);
 $('begin').onclick=()=>{
-  exploring=true;setPause(false);center();refresh();speak();
+  startSound();exploring=true;setPause(false);center();refresh();speak();
 };
-const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
 if(galleryPreview){document.head.insertAdjacentHTML('beforeend','<style>header,main,#hint,#status{visibility:hidden!important}</style>');exploring=true;setPause(false);}
 function change(delta){
   if(delta===1 && manual){autoDrive();return;}
   select(requested+delta);
 }
 function arrived(model){
+  current?.detail(false);
   pending=null;
   current=model;
+  if(!galleryPreview)model.detail(true).catch(error=>console.warn('Using base model',error));
   position=roster.indexOf(model.id);
   if(!loading)requested=position;
   focused=model.height<.48;
@@ -212,7 +203,7 @@ async function select(n,landing=false){
       road.start(current,model,{...fit(renderer.xr.isPresenting),instant:true});
       arrived(model);
     }else{
-      window.speechSynthesis?.cancel();
+      sound.stop();
       if(road.driving)road.retarget(model);
       else road.start(current,model,fit(renderer.xr.isPresenting));
       pending=model;
@@ -239,7 +230,7 @@ function takeWheel(){
     pending=null;
     requested=position;
     manual=exploring=true;
-    window.speechSynthesis?.cancel();
+    sound.stop();
     center();refresh();
   }
 }
@@ -247,7 +238,8 @@ function autoDrive(){
   releaseInputs();setPause(false);center();
   if(!loading)select(position+1);
 }
-$('explore').onclick=$('manual').onclick=$('takeWheel').onclick=takeWheel;
+$('explore').onclick=()=>{startSound();takeWheel();};
+$('manual').onclick=$('takeWheel').onclick=takeWheel;
 $('finishDrive').onclick=autoDrive;
 const held=new Set();
 const keys={w:'gas',s:'reverse',a:'turnLeft',d:'turnRight'};
@@ -384,7 +376,7 @@ function encounter(dt,vr,axes){
     const room=vr?1.45:2*2.25*Math.tan(camera.fov*Math.PI/360);
     const narrow=!vr && camera.aspect<1;
     const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*.75/span)*zoom;
-    parent.scale.setScalar(factor);
+    parent.scale.setScalar(current.id==='cape-porcupine'&&!narrow?factor*.86:factor);
     display.position.y=-height*.5;
     parent.position.set(0,eye+(vr?.05:room*(narrow?.109:.085)),-2.25);
     parent.rotation.set(roll,spin,0,'XYZ');
@@ -443,4 +435,5 @@ renderer.setAnimationLoop((now,frame)=>{
     camera.rotation.set(focused?0:tilt,focused?0:azimuth,0,'YXZ');
   }
   renderer.render(scene,camera);
+  if(current&&park.ready&&!canvas.classList.contains('ready'))canvas.classList.add('ready');
 });
