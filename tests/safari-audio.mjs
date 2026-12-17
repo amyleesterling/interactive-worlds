@@ -41,9 +41,10 @@ const response=async url=>({ok:true,arrayBuffer:async()=>url.pathname});
 test('every field note ships with its own recording',()=>{
   const dir=new URL('../safari/assets/voice/',import.meta.url);
   assert.deepEqual(recordings,roster);
-  assert.deepEqual(readdirSync(dir).filter(n=>n.endsWith('.mp3')).sort(),roster.map(id=>id+'.mp3').sort());
+  const spoken=[...roster,'welcome'];
+  assert.deepEqual(readdirSync(dir).filter(n=>n.endsWith('.mp3')).sort(),spoken.map(id=>id+'.mp3').sort());
   const hashes=new Set();
-  for(const id of roster){
+  for(const id of spoken){
     const data=readFileSync(new URL(id+'.mp3',dir));
     assert.ok(data.length>4096,id+' recording is empty or truncated');
     const hash=createHash('sha256').update(data).digest('hex');

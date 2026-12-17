@@ -1,5 +1,6 @@
 import {safariNature} from './safari-nature.js';
-import {species} from './species.js';
+import {spokenLine} from './lines.js';
+import {breaks,withSound} from './sound-cues.js';
 import {recordings} from './recordings.js';
 
 // A single gesture unlocks the score, birdsong and guide, including on iOS.
@@ -7,6 +8,7 @@ import {recordings} from './recordings.js';
 export function tourAudio(button,preview){
   let nature,ctx,music,background,spoken,request,session,enabled=false,sequence=0;
   let guideDone=null,usingDevice=false;
+  let day='sunrise',paused=false,playhead=null;
   const Audio=window.AudioContext||window.webkitAudioContext;
   const synth=window.speechSynthesis;
   const visible=()=>session ? session.visibilityState==='visible' : !document.hidden;
@@ -39,6 +41,7 @@ export function tourAudio(button,preview){
     music.gain.value=scoreLevel;
     music.connect(background);
     nature=safariNature(ctx,background);
+    nature.timeOfDay(day);
     decode('first-light.mp3').then(buffer=>{
       const score=ctx.createBufferSource();
       score.buffer=buffer;score.loop=true;
@@ -46,10 +49,10 @@ export function tourAudio(button,preview){
     }).catch(()=>console.warn('Safari score unavailable'));
   }
   function finish(){
-    request=null;spoken=null;usingDevice=false;speaking(false);
+    request=null;spoken=null;usingDevice=false;playhead=null;speaking(false);
     const done=guideDone;
     guideDone=null;
-    if(done&&!enabled)ctx?.suspend().catch(()=>{});
+    if(done&&(!enabled||paused))ctx?.suspend().catch(()=>{});
     done?.();
   }
   function stop(){
@@ -59,31 +62,41 @@ export function tourAudio(button,preview){
     if(usingDevice)synth?.cancel();
     finish();
   }
-  async function narrate(id,afterGuideNote=null){
+  async function narrate(id,afterGuideNote=null,onFinished=null){
     stop();
     if(preview||!id||!visible()||(!enabled&&!afterGuideNote))return afterGuideNote?.();
     guideDone=afterGuideNote;
     if(afterGuideNote)unlock();
     const turn=sequence;
-    const done=()=>{if(turn===sequence)finish();};
-    if(ctx&&recordings.includes(id)){
+    const done=()=>{
+      if(turn!==sequence)return;
+      finish();
+      onFinished?.();
+    };
+    if(ctx&&(id==='welcome'||recordings.includes(id))){
       request=new AbortController();
       try{
-        const buffer=await decode('voice/'+id+'.mp3',request.signal);
+        const cue=breaks[id];
+        const [voice,fx]=await Promise.all([
+          decode('voice/'+id+'.mp3',request.signal),
+          cue?decode('nature/'+cue.file+'.mp3',request.signal).catch(()=>null):null
+        ]);
         if(turn!==sequence)return;
+        const buffer=withSound(ctx,voice,fx,cue);
         spoken=ctx.createBufferSource();spoken.buffer=buffer;
         spoken.connect(ctx.destination);spoken.onended=done;
-        speaking(true);spoken.start(ctx.currentTime+.12);
+        const start=ctx.currentTime+.12;
+        playhead={id,start};
+        speaking(true);spoken.start(start);
         return;
       }catch{if(turn!==sequence)return;}
     }
     if(!synth){done();return;}
-    const {name,note}=species[id];
-    const line=new SpeechSynthesisUtterance(name+'. '+note);
+    const line=new SpeechSynthesisUtterance(spokenLine(id));
     line.lang='en-ZA';line.rate=.94;
     const local=synth.getVoices().find(v=>/^en[-_]ZA$/i.test(v.lang));
     if(local)line.voice=local;
-    line.onstart=()=>{if(turn===sequence)speaking(true);};
+    line.onstart=()=>{if(turn===sequence){speaking(true);if(ctx)playhead={id,start:ctx.currentTime};}};
     line.onend=line.onerror=done;
     usingDevice=true;
     synth.speak(line);
@@ -91,7 +104,7 @@ export function tourAudio(button,preview){
   function sync(){
     if(background)background.gain.value=enabled?1:0;
     if(enabled&&visible()){
-      unlock();
+      if(!paused)unlock();
       if(ctx&&!music)start();
     }else{
       stop();
@@ -113,5 +126,23 @@ export function tourAudio(button,preview){
     if(enabled)sync();
   }
   document.addEventListener('visibilitychange',()=>{if(!session)sync();});
-  return {set,narrate,stop,unlock,setSession,position:(x,z,heading)=>nature?.position(x,z,heading)};
+  function pause(value){
+    if(paused===value)return;
+    paused=value;
+    if(!enabled||guideDone||!visible())return;
+    if(paused){
+      ctx?.suspend().catch(()=>{});
+      if(usingDevice)synth?.pause?.();
+    }else{
+      unlock();
+      if(ctx&&!music)start();
+      if(usingDevice)synth?.resume?.();
+    }
+  }
+  function timeOfDay(value){day=value;return nature?.timeOfDay(day);}
+  function elapsed(id){
+    return playhead?.id===id ? ctx.currentTime-playhead.start : null;
+  }
+  return {set,narrate,stop,unlock,setSession,timeOfDay,elapsed,pause,
+    position:(x,z,heading)=>nature?.position(x,z,heading)};
 }

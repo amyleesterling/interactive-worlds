@@ -1,4 +1,5 @@
 import {ground} from './ground.js';
+import {sprint} from './encounters.js';
 import {barriers, driveFreely, createReturn} from './navigation.js';
 import { MathUtils } from '../vendor/three.module.min.js';
 
@@ -14,8 +15,10 @@ const eye = 1.85;
 function stop(model,angle,width) {
   const {height,extent,rig}=model;
   const size=max(extent.z,extent.x);
-  const fit=min(13.5,max(4.9,height*2.52,size/(1.27*max(.26,width))));
-  const limit=rig.stride ? min(.68,.16*fit*width) : 0;
+  const pair=!!model.companion;
+  const fit=min(13.5,max(4.9,height*2.52,(pair?size*2.12:size)/(1.27*max(.26,width))));
+  const runner=model.id==='common-warthog';
+  const limit=runner?min(1.54,.47*fit*width):pair?1.12:rig.stride?min(.68,.16*fit*width):0;
   // Leave the entire straight exit clear, even at the closest point of a walk.
   const lateral=2.15+limit+.5*hypot(extent.x,extent.z);
   const range=max(fit,lateral/.61);
@@ -23,9 +26,44 @@ function stop(model,angle,width) {
   return {model,angle,range,limit,bearing,width,age:0};
 }
 
-function walk(entry,dt) {
+// Distance and gait are functions of the same narration time, including
+// replay, pause, muted playback and a change between the two views.
+export function warthogRun(s,limit,height,stride,period){
+  const ramp=.44,span=1.83,duration=span-ramp;
+  const x=clamp(s-4.14,0,span);
+  const integral=u=>u*u*u*(1-.5*u);
+  const distance=x<ramp?ramp*integral(x/ramp):x<duration?x-ramp*.5:
+    duration-ramp*integral((span-x)/ramp);
+  const amble=limit*.36*smoothstep(s,.12,3.67);
+  const run=limit*1.64*distance/duration;
+  const footfalls=(amble/stride+run/1.04)/height;
+  const walking=smoothstep(s,.12,.98)*(1-smoothstep(s,2.94,3.67));
+  const running=sprint(s);
+  return {cross:limit-amble-run,heading:-1.39-.12*running,
+    weight:Math.max(walking,running),gaitClock:footfalls*period,running};
+}
+
+function walk(entry,dt,s) {
   const {rig,height}=entry.model;
   entry.age += dt;
+  if(entry.model.companion)return {cross:1.04,heading:-1.17,weight:0};
+  if(entry.model.id==='african-elephant'&&s>=0&&s<10.5){
+    const still=smoothstep(s,0,.86)*(1-smoothstep(s,9.8,10.5));
+    if(still===1)return {cross:0,heading:-1.14,weight:0};
+    const move=walk(entry,0,-1);
+    return {cross:lerp(move.cross,0,still),heading:lerp(move.heading,-1.14,still),weight:move.weight*(1-still)};
+  }
+  if(entry.model.id==='common-warthog'){
+    // If the visitor leaves midway, finish the current pass without
+    // starting a new narrated sprint beside a moving vehicle.
+    if(s<0&&entry.lastRun===undefined)return warthogRun(0,entry.limit,height,rig.stride,rig.period);
+    if(s<0)s=entry.lastRun+dt;
+    entry.lastRun=s;
+    if(s<8.55){
+      entry.age=entry.limit/(rig.stride*height)*rig.period+1;
+      return warthogRun(s,entry.limit,height,rig.stride,rig.period);
+    }
+  }
   const speed=rig.stride*height/rig.period;
   if(!speed || !entry.limit) return {cross:0,heading:-1.19,weight:0};
   const crossing=2*entry.limit/speed;
@@ -54,7 +92,7 @@ function reveal(entry,opacity) {
   const {model}=entry;
   if(opacity<1 && !entry.fade){
     entry.fade=[];
-    model.parent.traverse(mesh=>{
+    for(const root of [model.parent,model.companion?.parent])root?.traverse(mesh=>{
       if(!mesh.isMesh)return;
       const source=mesh.material;
       const m=source.clone();
@@ -75,15 +113,21 @@ function reveal(entry,opacity) {
   if(opacity===1)entry.fade=null;
 }
 
-function place(entry,dt,time) {
+function place(entry,dt,time,s=-1,day='sunrise') {
   const {model,bearing,range,angle}=entry;
-  const {cross,heading,weight}=walk(entry,dt);
+  const {cross,heading,weight,gaitClock,running}=walk(entry,dt,s);
   const a=bearing-angle;
   // Transform from a stop's local frame into the track's fixed frame.
   const x=radius*(1-cos(angle))-range*sin(a)+cross*cos(a);
   const z=-radius*sin(angle)-range*cos(a)-cross*sin(a);
   model.stand(x,z,heading+a);
-  model.rig.update(time,weight);
+  model.rig.update(time,weight,s,day,gaitClock);
+  model.running=running||0;
+  if(model.companion){
+    const mate=model.companion;
+    mate.stand(x-2.16*cos(a)-.88*sin(a),z+2.16*sin(a)-.88*cos(a),.99+a);
+    mate.rig.update(time+.91,0,s-1.58,day);
+  }
 }
 
 // Keep the headset and jeep anchored. Instead, apply the inverse of the
@@ -108,7 +152,9 @@ export function createDrive(landscape,herd=()=>[]) {
     display.rotation.set(0,0,0);
     parent.scale.setScalar(1);
     pool.visible=true;
+    pool.position.z=0;
     if(parent.parent!==landscape)landscape.add(parent);
+    if(model.companion&&model.companion.parent.parent!==landscape)landscape.add(model.companion.parent);
   }
   function activate(model,station) {
     resetModel(model);
@@ -130,7 +176,8 @@ export function createDrive(landscape,herd=()=>[]) {
     manual=false;
   }
   function nearby(){
-    return [...herd(),...history.map(e=>e.model),at?.model].filter(Boolean);
+    return [...herd(),...history.map(e=>e.model),at?.model].filter(Boolean)
+      .flatMap(model=>model.companion?[model,model.companion]:[model]);
   }
   function takeOver(){
     if(target){release(target);target=null;}
@@ -213,7 +260,8 @@ export function createDrive(landscape,herd=()=>[]) {
       if(!entry || manual || Math.abs(entry.width-width)<.035)continue;
       Object.assign(entry,stop(entry.model,entry.angle,width),{age:entry.age});
     }
-    if(at)place(at,dt,time);
+    const s=options.cue??-1;
+    if(at)place(at,dt,time,s,options.day);
     if(manual){
       driveFreely(pose,dt,throttle,steering,barriers(nearby()),vr);
     }else if(target){
@@ -229,7 +277,7 @@ export function createDrive(landscape,herd=()=>[]) {
       }
       approach=min(1,approach+dt*1.15);
       reveal(target,smoothstep(approach,0,1));
-      place(target,dt,time);
+      place(target,dt,time,-1,options.day);
       if(done){
         reveal(target,1);
         arrive();
@@ -237,14 +285,17 @@ export function createDrive(landscape,herd=()=>[]) {
       }
     }
     position(dt);
-    for(const entry of history)entry.model.rig.update(time,0);
+    for(const entry of history){
+      entry.model.rig.update(time,0,-1,options.day);
+      entry.model.companion?.rig.update(time+.91,0,-1,options.day);
+    }
     if(!at)return {yaw:0,pitch:0,driving:false,arrived:false,progress:0};
     const frame=entry=>{
       const pitch=atan2(entry.model.height*.5-eye,entry.range);
       const title=home&&!portrait&&!vr;
       return {
         yaw:entry.bearing+(title?Math.atan(.33*width):0),
-        pitch:clamp(pitch+(portrait?-.119:title?.085:.01),-.5,.26)
+        pitch:clamp(pitch+(portrait?-.119:title?.085:vr?.01:-.041),-.5,.26)
       };
     };
     let {yaw,pitch}=frame(at);

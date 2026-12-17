@@ -1,10 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
 import {wingInput} from '../wing-input.js';
 import {drawMap} from './map.js';
-import {roster} from './roster.js';
+import {roster,portraits} from './roster.js';
 import {species} from './species.js';
+import {timeName} from './daylight.js';
 
-const perPage=7, pages=Math.ceil(roster.length/perPage);
+const perPage=7;
 const mint='#baf7e7', white='#fcfffa', ink='#082d2d', gold='#ffe4a4';
 const count=n=>String(n).padStart(2,'0');
 const overlay={transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false};
@@ -75,6 +76,8 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   }
   const atlas=new Image();
   let session,input,view,buttons=[],highlight=null,page=0,returnTo='dash';
+  let collection=false;
+  const animals=()=>collection?roster.filter(id=>options.seen.has(id)):roster;
   let item=species[roster[0]],number=0,close=false,sound=false;
   let controllerPick=null,blockedUntil=0,tripLabel='',manualDrive=false,stopped=false,loadMessage='';
   const inverse=new T.Matrix4();
@@ -84,6 +87,13 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   const blocked=()=>driving() || performance.now()<blockedUntil;
   atlas.onload=()=>paint();
   atlas.src=new URL('./assets/guide.webp',import.meta.url).href;
+  const drawings=new Map();
+  for(const [id,file] of Object.entries(portraits)){
+    const image=new Image();
+    image.onload=()=>paint();
+    image.src=new URL(file,import.meta.url).href;
+    drawings.set(id,image);
+  }
 
   function plate(x,y,w,h,r,color){
     const c=view.ctx;
@@ -97,6 +107,17 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   }
   function photo(index,x,y,size){
     const c=view.ctx;
+    const snap=options.photos?.get(roster[index])?.image;
+    if(collection&&snap?.naturalWidth){
+      const side=Math.min(snap.naturalWidth,snap.naturalHeight);
+      c.drawImage(snap,(snap.naturalWidth-side)/2,(snap.naturalHeight-side)/2,side,side,x+6,y+6,size-12,size-12);
+      return;
+    }
+    const drawing=drawings.get(roster[index]);
+    if(drawing?.naturalWidth){
+      c.drawImage(drawing,x,y,size,size);
+      return;
+    }
     if(!atlas.naturalWidth){
       label(count(index+1),x+size/2,y+size/2,'bold 44px sans-serif',white,size,'center');
       return;
@@ -116,16 +137,20 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     label(tip,1065,53,'30px sans-serif',mint,525,'right');
     button('prev','‹  Previous',24,107,235,92);
     button('notes','Notes',272,107,229,92);
-    button('guide','Field guide',514,107,303,92,true);
+    button('guide','Journal',514,107,303,92,true);
     button('next','Next  ›',830,107,246,92);
   }
   function notes(){
     photo(number,28,32,246);
     const mode=tripLabel?'LAST STOP':close?(item.height<.48?'MAGNIFIED':'CLOSE-UP'):'FIELD NOTE';
     label(mode+'    '+count(number+1)+' / '+roster.length,304,55,'bold 30px sans-serif',mint,666);
-    label(item.name,300,129,'62px Georgia, serif',white,842);
+    label(item.name,300,129,'58px Georgia, serif',white,735);
     label(item.latin,303,196,'italic 37px Georgia, serif',mint,814);
-    button('dash','Hide notes',1191,42,332,102);
+    button('dash','Hide notes',1201,26,322,90);
+    if(!tripLabel){
+      button('replay','Replay',1064,140,222,90);
+      button('photo','Photo',1300,140,223,90);
+    }
     const font='39px sans-serif';
     const c=view.ctx;
     c.font=font;
@@ -141,28 +166,34 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     if(tripLabel){
       button('sound',sound?'Mute':'Listen',283,444,274,104);
       button('pause',paused()?'Resume':'Pause',572,444,274,104,true);
-      button('guide','Field guide',861,444,408,104);
+      button('guide','Journal',861,444,408,104);
     }else{
       button('study',close?'Jeep view':'Close-up',283,444,235,104,true);
       button('sound',sound?'Mute':'Listen',533,444,210,104);
       button('pause',paused()?'Resume':'Pause',758,444,211,104);
-      button('guide','Field guide',984,444,285,104);
+      button('guide','Journal',984,444,285,104);
     }
     button('next','Next  ›',1284,444,239,104);
   }
   function fieldGuide(){
-    label('Field guide',46,74,'68px Georgia, serif',white,490);
-    label('PAGE   '+(page+1)+' / '+pages,1552,73,'bold 34px sans-serif',mint,300,'right');
-    label('Choose an animal by pinching or holding your gaze for 2s.',800,75,'30px sans-serif',mint,760,'center');
+    const list=animals(),max=Math.max(1,Math.ceil(list.length/perPage));
+    label(collection?'My sightings':'Field journal',46,52,'53px Georgia, serif',white,440);
+    label(options.seen.size+' / '+roster.length+' seen',46,110,'bold 30px sans-serif',mint,435);
+    button('collection',collection?'Field guide':'My sightings',487,24,350,95,true);
+    button('time',timeName(options.day())+'  ›',860,24,315,95);
+    label('Page '+(page+1)+' / '+max,1550,73,'bold 34px sans-serif',mint,296,'right');
+    if(!list.length)label('Visit an animal to add your first sighting.',800,462,'44px Georgia, serif',white,1400,'center');
     const start=page*perPage;
-    for(let i=0;i<perPage && start+i<roster.length;i++){
-      const n=start+i, key='animal-'+n;
-      const x=40+384*(i%4)+(i>=4?192:0), y=i<4?147:486;
+    for(let i=0;i<perPage && start+i<list.length;i++){
+      const n=roster.indexOf(list[start+i]), key='animal-'+n;
+      const items=Math.min(i<4?4:3,list.length-start-(i<4?0:4));
+      const x=40+384*(i%4)+(4-items)*192, y=i<4?147:486;
       buttons.push({key,x,y,w:368,h:322});
       plate(x,y,368,322,27,highlight===key?gold:n===number?mint:'#1e4747');
       photo(n,x+62,y+3,244);
       const color=highlight===key || n===number?ink:white;
       label(count(n+1),x+18,y+30,'bold 26px sans-serif',color,48);
+      if(options.seen.has(roster[n]))label('✓',x+338,y+35,'bold 38px sans-serif',color,46,'center');
       const name=species[roster[n]].name;
       const c=view.ctx;
       c.font='bold 34px sans-serif';
@@ -174,9 +205,11 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
         label(name.slice(space+1),x+184,y+292,c.font,color,340,'center');
       }
     }
-    button('page-prev','‹  Previous page',40,851,437,107);
-    button('back','Close guide',562,851,476,107,true);
-    button('page-next','Next page  ›',1123,851,437,107);
+    if(max>1){
+      button('page-prev','‹  Previous page',40,851,437,107);
+      button('page-next','Next page  ›',1123,851,437,107);
+    }
+    button('back','Close journal',562,851,476,107,true);
   }
   function paint(){
     if(!mount.visible || !view)return;
@@ -216,16 +249,25 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     const key=controllerPick??gaze;
     if(!key || !mount.visible || blocked() || !buttons.some(b=>b.key===key))return;
     if(key==='guide'){
+      collection=false;
       page=Math.floor(number/perPage);
       returnTo=view.id;
       show('guide');
-    }else if(key==='back')show(returnTo);
+    }else if(key==='back'){collection=false;show(returnTo);}
+    else if(key==='collection'){collection=!collection;page=0;paint();}
+    else if(key==='time'){
+      const days=options.days;
+      options.chooseDay(days[(days.indexOf(options.day())+1)%days.length]);paint();
+    }else if(key==='photo'||key==='replay'){
+      show('dash');options[key]();
+    }
     else if(key==='page-prev' || key==='page-next'){
-      page=(page+pages+(key==='page-next'?1:-1))%pages;
+      const max=Math.max(1,Math.ceil(animals().length/perPage));
+      page=(page+max+(key==='page-next'?1:-1))%max;
       paint();
     }else if(key.startsWith('animal-')){
       const n=Number(key.slice(7));
-      show('dash');
+      collection=false;show('dash');
       if(options.select)options.select(n);else change(n-number);
     }else if(key==='notes'||key==='dash')show(key);
     else if(key==='prev'||key==='next'){

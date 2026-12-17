@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {createGround,ground} from './ground.js';
 import {createTrees} from './trees.js';
 import {createJeep} from './jeep.js';
+import {daylight,skyLight} from './daylight.js';
 
 export const eye=1.85;
 export function habitat(scene,renderer,{jeep=true,clearing}={}) {
@@ -19,7 +20,8 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
   sunlight.shadow.normalBias=.012;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
-  scene.add(new T.HemisphereLight(0xfff4ea,0xaf815f,1.93),sunlight,sunlight.target);
+  const hemisphere=new T.HemisphereLight(0xfff4ea,0xaf815f,1.93);
+  scene.add(hemisphere,sunlight,sunlight.target);
   const rim=new T.DirectionalLight(0xffd297,1.2);
   rim.position.set(1,1,-4);
   const fill=new T.DirectionalLight(0xfff4e3,1.3);
@@ -46,6 +48,7 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
+      ${skyLight}
       uniform sampler2D sky,plate;
       varying vec3 ray;
       void main(){
@@ -62,7 +65,7 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
         float front=(1.-smoothstep(.68,.847,abs(heading)))*smoothstep(0.,.21,focus.y)*(1.-smoothstep(.80,1.,focus.y));
         color=mix(color,texture2D(plate,focus).rgb,front);
         color=mix(color,vec3(.15,.33,.69),smoothstep(.30,.48,h));
-        gl_FragColor=vec4(color,1.);
+        gl_FragColor=vec4(skyAt(color,n),1.);
         #include <colorspace_fragment>
       }`
   }));
@@ -81,6 +84,11 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
   const shade=new T.Mesh(patch,new T.ShadowMaterial({color:0x321709,opacity:.48,depthWrite:false}));
   shade.renderOrder=1;shade.receiveShadow=true;shade.frustumCulled=false;
   landscape.add(shade);
+  const lighting=daylight(scene,hemisphere,sunlight,rim,fill,shade.material,
+    landscape.getObjectByName('Acacia leaf sprays')?.material);
+  const day={value:lighting.value};
+  sky.material.uniforms.day=day;
+  landscape.traverse(o=>{if(o.material?.isShaderMaterial)o.material.uniforms.day=day;});
   let tileX,tileZ;
   function alignShadows(x,z){
     x=Math.round(x);z=Math.round(z);
@@ -100,12 +108,13 @@ export function habitat(scene,renderer,{jeep=true,clearing}={}) {
   const pollen=new T.Points(motes,new T.PointsMaterial({color:0xffedb9,size:.013,opacity:.53,transparent:true,depthWrite:false}));
   field.add(pollen);
   const up = new T.Vector3(0,1,0);
-  return {field,landscape,get ready(){return waiting===0;},update(t){
+  const surfaces={plate:sky.material.uniforms.plate,day,soil:landscape.getObjectByName('Rutted savanna track').material.uniforms.soil};
+  return {field,landscape,surfaces,setTime:lighting.set,get ready(){return waiting===0;},update(t,dt=.016){
     const angle=landscape.rotation.y;
     const {x,z}=landscape.position;
     alignShadows(-x*Math.cos(angle)+z*Math.sin(angle),-x*Math.sin(angle)-z*Math.cos(angle));
     sky.rotation.y=angle;
-    sunlight.position.set(-18,12,-9).applyAxisAngle(up,angle).add(sunlight.target.position);
+    sunlight.position.copy(lighting.update(dt)).applyAxisAngle(up,angle).add(sunlight.target.position);
     rim.position.set(1,1,-4).applyAxisAngle(up,angle);
     wind(t);
     pollen.position.set(.85*Math.sin(t*.16),.13*Math.sin(t*.73),.3*Math.cos(t*.5));

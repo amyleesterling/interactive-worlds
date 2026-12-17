@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#152f32">
   <title>Safari · Other Lives</title>
   <meta property="og:image" content="https://interactive-worlds-two.vercel.app/safari/assets/preview.jpg">
-  <meta name="description" content="A sunrise safari in 3D. Meet 35 animals from African savannas, explore their field notes and see them up close.">
+  <meta name="description" content="Take a 3D safari at sunrise, midday or sunset. Meet 35 animals, hear Chima’s field notes and keep a personal photo journal.">
   <link rel="icon" href="data:,">
   <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
-  <link rel="stylesheet" href="style.css?v=chima1">
+  <link rel="stylesheet" href="style.css?v=days1">
   <link rel="stylesheet" href="driver.css?v=dawn3">
-  <script type="module" src="main.js?v=chima1"></script>
+  <link rel="stylesheet" href="journal.css?v=days1">
+  <script type="module" src="main.js?v=days1"></script>
 </head>
 <body>
   <canvas id="scene" tabindex="0" aria-label="Safari. Drag to look around. Use left and right arrows to switch animals. Pinch or scroll to zoom."></canvas>
@@ -20,22 +21,35 @@
   <header>
     <a id="brand" href="./" title="Return to Safari"><svg viewBox="0 0 52 40"><path d="M1 7Q20 8 27 21Q32 7 51 3Q34 13 28 33Q20 17 1 7Z" fill="currentColor" stroke="none"/><path d="M5 17Q17 20 23 30M37 21L46 13"/></svg>Other Lives</a>
     <nav>
+      <label id="time-menu" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+        <select id="time" aria-label="Time of day" title="Time of day"><option value="sunrise">Sunrise</option><option value="midday">Midday</option><option value="sunset">Sunset</option></select>
+      </label>
       <button id="audio" aria-label="Play music, narration and birdsong" title="Music, narration and birdsong" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 10L21 15M16 15L21 10"/><path class="on" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
       <button id="fullscreen" title="Full screen" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
       <button id="vr" hidden><svg viewBox="0 0 24 24"><path d="M2 8Q2 6 5 6H19Q22 6 22 8V16Q22 19 18 18L14 15H10L6 18Q2 19 2 16Z"/><circle cx="7" cy="11" r="1"/><circle cx="17" cy="11" r="1"/></svg>Enter VR</button>
-      <button id="guide" aria-haspopup="dialog" aria-label="Field guide" aria-controls="book"><svg viewBox="0 0 24 24"><path d="M12 7Q7 4 2 6V19Q7 17 12 20Q17 17 22 19V6Q17 4 12 7V20"/></svg><span><span>Field </span>guide</span></button>
+      <button id="guide" aria-haspopup="dialog" aria-label="Field journal and guide" aria-controls="book"><svg viewBox="0 0 24 24"><path d="M12 7Q7 4 2 6V19Q7 17 12 20Q17 17 22 19V6Q17 4 12 7V20"/></svg><span><span>Field </span>journal</span></button>
     </nav>
   </header>
   <main>
     <section id="intro">
       <div class="tag">African savannas</div>
       <h1>Safari</h1>
-      <p>A sunrise safari with 35 species.</p>
+      <p>Meet 35 species on a guided drive.</p>
+      <div id="times" role="group" aria-label="Choose the time of day">
+        <button data-time="sunrise" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 8V1M9 4l3-3 3 3M3 10l2 2m14 0 2-2"/></svg>Sunrise</button>
+        <button data-time="midday" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Midday</button>
+        <button data-time="sunset" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 8V1M9 5l3 3 3-3M3 10l2 2m14 0 2-2"/></svg>Sunset</button>
+      </div>
       <div class="launch"><button class="light" id="begin"><svg viewBox="0 0 24 24"><path d="M6 4L20 12L6 20Z" fill="currentColor"/></svg>Start safari</button><button id="explore" disabled>Free drive</button></div>
     </section>
     <section id="visit" hidden>
       <div class="entry">
-        <div class="tag" id="count"></div>
+        <div class="note-head">
+          <div class="tag" id="count"></div>
+          <button id="replay" title="Replay encounter" aria-label="Replay encounter"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.4 6M4 4v7h6"/></svg><span>Replay</span></button>
+          <button id="shutter" title="Take a photo for My sightings" aria-label="Take photo for My sightings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg><span>Photo</span></button>
+        </div>
         <h2 id="title"></h2>
         <p id="fact"></p>
         <a id="credit" target="_blank" rel="noopener noreferrer"></a>
@@ -69,11 +83,16 @@
   </main>
   <div id="hint">Drag to look around</div>
   <div id="status" role="status">Loading the savanna…</div>
+  <div id="notice" role="status" hidden></div>
   <dialog id="book" aria-labelledby="heading">
     <div class="bookhead">
-      <h2 id="heading">Field guide</h2>
+      <h2 id="heading">Field journal</h2>
       <div class="guide-tally"><span id="tally"></span><progress id="sightings" aria-label="Species seen"></progress></div>
       <button id="close" aria-label="Close field guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="journal-tabs" role="group" aria-label="Journal sections">
+      <button id="all-animals" aria-pressed="true">Field guide</button>
+      <button id="my-sightings" aria-pressed="false">My sightings</button>
     </div>
     <div class="guide-tools">
       <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
@@ -94,12 +113,17 @@
       </select>
     </div>
     <div id="guide-pages">
+      <p id="journal-hint" hidden></p>
       <div id="guide-results" role="status"><span></span><button id="guide-all">Show all</button></div>
       <div id="grid"></div>
       <footer><span id="guide-saved"></span> This fictional landscape brings together animals from different parts of Africa. Scenery and models were made with AI. Scale and motion are approximate. <a href="credits.html" target="_blank" rel="noopener">Credits</a> · <a href="hide.html">Cheetah hide</a> · <a href="../inventory/">Specimen index</a></footer>
     </div>
     <template id="guide-page">
       <article>
+        <button type="button" class="memory" hidden>
+          <img alt="" loading="lazy">
+          <span class="caption"></span>
+        </button>
         <i aria-hidden="true"></i>
         <div class="species-label">
           <span class="guide-number"></span><span class="guide-check"></span>
@@ -107,6 +131,7 @@
           <a target="_blank" rel="noopener noreferrer"><em></em><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
         </div>
         <p></p>
+        <div class="personal" hidden></div>
         <div class="guide-links">
           <button class="listen" type="button">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3 16 10 5 17Z"/><rect x="4" y="4" width="12" height="12" rx="2"/></svg>
@@ -116,6 +141,19 @@
         </div>
       </article>
     </template>
+  </dialog>
+  <dialog id="album" aria-labelledby="album-title">
+    <button id="album-close" aria-label="Close photo and notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <img id="album-photo" alt="">
+    <div class="album-info">
+      <div id="album-date"></div>
+      <h2 id="album-title"></h2>
+      <p id="album-note"></p>
+      <label for="observation">My notes</label>
+      <textarea id="observation" maxlength="600" rows="3" placeholder="What did you notice?"></textarea>
+      <p id="saved-note" role="status"></p>
+      <a id="download" download>Save photo to device ↓</a>
+    </div>
   </dialog>
   <noscript>Enable JavaScript to start the 3D safari.</noscript>
   <script>

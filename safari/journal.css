@@ -1,0 +1,139 @@
+/* Jeep controls */
+#times,.note-head,#time-menu,.journal-tabs{display:flex;align-items:center}
+#times{max-width:100%;width:max-content;border:1px solid #ffffff85;padding:4px;background:#102d32cc;border-radius:30px;backdrop-filter:blur(12px);gap:3px;pointer-events:auto;margin-bottom:18px}
+#times button{border:none;background:none;height:42px;padding:0 16px;gap:8px;font-size:1rem;color:#fbfff9}
+#times button:hover{background:#fffbde2e}
+#times button[aria-pressed=true]{background:#ffedc8;color:#39290e;box-shadow:0 2px 7px #06131333}
+#times button[aria-pressed=true] svg{stroke-width:2}
+#intro p{margin-bottom:18px;text-shadow:0 2px 7px #001d23}
+#time-menu{position:relative;min-width:45px;height:45px;cursor:pointer;background:#0e3339d6;color:#ffe9b5;border:1px solid #fff9;border-radius:32px}
+#time-menu svg{pointer-events:none;position:absolute;left:12px}
+#time{font:600 16px system-ui;color:#fff;background:transparent;padding:0 12px 0 38px;border:0;border-radius:32px;height:100%;width:132px;cursor:pointer}
+#time option{background:#123634;color:white}
+#time:focus-visible,#time-menu:focus-within{outline:3px solid #ffcf71;outline-offset:2px}
+.note-head{gap:9px}
+.note-head button{font-size:1rem;padding:0 12px;height:41px;background:#112f33cd;gap:6px}
+.note-head button:hover{background:#244c4d}
+.note-head .tag{margin-right:6px;letter-spacing:.13em}
+#notice{position:fixed;top:max(84px,12vh);left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;border-radius:18px;padding:11px 18px;background:#0c3434eb;font-size:1rem;font-weight:600;pointer-events:none;text-align:center}
+#visit:not([hidden]) .entry{filter:drop-shadow(0 1px 3px #0b1f23aa)}
+#fact{line-height:1.45}
+#guide{font-size:1rem}
+@media (max-width:1150px){
+ .note-head button span{display:none}
+ .note-head button{padding:0;min-width:42px}
+ .entry{min-width:0}
+ #visit{flex-wrap:wrap}
+ #visit .entry{flex:1 1 340px}
+ #visit .tools{flex-wrap:wrap}
+}
+@media (max-width:810px),(max-height:540px){
+ #time-menu{width:45px;justify-content:center}
+ #time-menu svg{left:auto;position:static}
+ #time{position:absolute;inset:0;opacity:0;width:100%;padding:0}
+ #brand svg{display:none}
+ #guide span span{display:none}
+ #guide{text-transform:capitalize}
+}
+@media (max-width:580px){
+ #time-menu{min-width:40px;width:40px;height:40px}
+ #times{width:100%;max-width:382px}
+ #times button{padding:0 7px;gap:5px;flex:1 1 auto;min-width:0}
+ #times svg{width:18px;height:18px}
+ #guide,#vr{padding-inline:10px}
+ header:has(#vr:not([hidden])) #brand{display:none}
+ header:has(#vr:not([hidden])) nav{margin-left:auto}
+ #brand{font-size:clamp(20px,5.7vw,26px)}
+ #guide svg{display:none}
+ .note-head .tag::before{display:none}
+ .note-head .tag{margin-right:auto}
+ #visit .tools{margin-top:14px}
+ #notice{top:max(75px,11vh)}
+ .note-head button{height:40px;min-width:40px}
+}
+@media (max-width:374px){
+ #times button svg{display:none}
+ #times{gap:1px}
+ #time-menu,#time{height:40px}
+ .note-head .tag{letter-spacing:.08em}
+}
+@media (orientation:landscape) and (max-height:540px){
+ #times{margin-bottom:9px;padding:2px}
+ #times button{height:35px;padding:0 10px}
+ #intro p{margin-bottom:10px}
+ #time-menu{min-width:38px;width:38px;height:38px}
+ #visit{flex-wrap:nowrap}
+ .note-head{gap:6px}
+ .note-head button{height:38px;min-width:38px}
+ .note-head .tag{letter-spacing:.075em;margin-right:auto}
+ #visit .tools{margin-top:0}
+ #fact{font-size:1rem;line-height:1.4}
+}
+@media (orientation:landscape) and (max-height:378px){
+ #intro .tag,#intro p{display:none}
+ h1{font-size:44px}
+ #visit .entry{max-height:calc(100dvh - 71px);overflow-y:auto;pointer-events:auto}
+}
+@media (max-height:650px) and (orientation:portrait){
+ #intro .tag{display:none}
+ #intro p{margin-bottom:11px}
+ #times{margin-bottom:10px;padding:2px}
+ #times button{height:39px}
+}
+
+/* A printed guide and a personal collection share a single set of cards. */
+#book{background:linear-gradient(115deg,#fffcf2,#faf9f1 48%,#f6f4e9)}
+#book .journal-tabs{gap:clamp(12px,3vw,26px);padding:0 var(--gutter);margin:0 0 14px;border-bottom:1px solid var(--line)}
+#book .journal-tabs button{border-radius:0;background:none;border:0;border-bottom:3px solid transparent;font-weight:600;color:#3c625a;padding:0 2px;height:41px}
+#book .journal-tabs [aria-pressed=true]{color:#114838;border-bottom-color:#14644a}
+#book .journal-tabs button:hover{color:#003525;background:#dee9da}
+#journal-hint{font:italic 18px/1.46 Georgia,serif;color:#345449;padding:16px 0 0}
+#book.collection #grid{gap:24px;align-items:start;padding:18px 0}
+#book.collection #grid article{display:grid;grid-template-columns:27% 1fr;background:#fffef8;border:1px solid #cbd4c6;border-radius:12px;box-shadow:0 4px 10px #3529090a;padding:14px;gap:12px 14px}
+#book.collection #grid article[hidden]{display:none}
+#book.collection #grid :is(.memory,.personal,p,.guide-links){grid-column:1/-1}
+#book.collection #grid i{grid-row:auto;position:static}
+#book.collection #grid i[hidden]+.species-label{grid-column:1/-1}
+#book.collection #grid .drive::after{display:none}
+#book.collection #grid .memory{position:relative;display:block;width:100%;padding:0;border:0;height:auto;border-radius:6px;overflow:hidden;color:#254f40;background:#e6eddf}
+#book.collection #grid .memory img{display:block;width:100%;height:auto;aspect-ratio:1.43;object-fit:cover}
+#grid .memory .caption{display:block;font-size:1rem;line-height:1.4;white-space:normal;padding:9px 6px}
+#book.collection #grid .memory:hover{background:#cbdecd}
+#book.collection #grid .personal{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #d3b678;padding:3px 12px;font:italic 18px/1.5 Georgia,serif;color:#4c493a}
+#album{width:min(720px,94vw);color-scheme:light;overflow:auto;padding:0;max-width:none;max-height:94dvh;border:0;color:#153e3b;background:#fffdf4;border-radius:18px;scrollbar-color:#9cb5ab transparent}
+#album::backdrop{backdrop-filter:blur(8px);background:#0825239c}
+#album-close{position:sticky;float:right;top:12px;right:12px;margin-bottom:-48px;background:#092b29e6;color:#fff;z-index:1}
+#album-photo{display:block;width:100%;object-fit:contain;background:#092522;max-height:58dvh}
+.album-info{padding:clamp(16px,3vw,28px)}
+#album-date{color:#805d29;font-weight:650;font-size:.9375rem;margin-right:48px}
+#album-title{font-size:clamp(32px,4.1vw,48px);margin:9px 0 12px;line-height:1.07;text-shadow:none}
+#album label{display:block;margin:16px 0 6px;font-weight:650}
+#album textarea{resize:vertical;display:block;font:1rem/1.5 system-ui;color:#193c36;width:100%;border-radius:8px;border:1px solid #98afa4;padding:10px;background:#fff}
+#album textarea::placeholder{color:#536967}
+#saved-note{font-size:.875rem;color:#4a655c;margin:6px 0}
+#download{display:inline-flex;padding:10px 16px;border-radius:32px;margin-top:8px;background:#14563f;color:#fff;text-decoration:none;font-weight:600}
+#album :focus-visible{outline:3px solid #278673;outline-offset:2px}
+@media (max-width:670px){
+ #book .journal-tabs{margin-bottom:10px}
+ #book .bookhead{padding-bottom:5px}
+ #book #heading{font-size:clamp(27px,7.55vw,35px)}
+ #book.collection #grid article{padding:10px;gap:9px}
+ #book.collection #grid .guide-links button{padding:0 10px}
+ #book input{font-size:16px}
+ #book.collection select{width:122px}
+ #book #guide-pages{scroll-padding:10px}
+}
+@media (max-width:360px){
+ #book .guide-tally{width:76px}
+ #book #heading{font-size:25px}
+ #book .guide-tools{flex-wrap:wrap}
+ #book .guide-tools label{flex-basis:100%}
+ #book .guide-tools select{width:100%}
+}
+@media (max-height:480px) and (orientation:landscape){
+ #book .bookhead{padding:7px var(--gutter)}
+ #book .journal-tabs{margin-bottom:6px}
+ #book .guide-tools{padding-bottom:6px}
+ #book .journal-tabs button{height:35px}
+ #book.collection #grid{padding-top:10px}
+}

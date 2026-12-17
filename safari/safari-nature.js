@@ -6,6 +6,14 @@ export function safariNature(ctx, destination = ctx.destination) {
   const mix = ctx.createGain(), shore = ctx.createGain(), active = [];
   const load = new AbortController();
   let closed = false, last = 0, lastPan = 0, talking = false;
+  const levels=new Map(), loading=new Set();
+  const moods={
+    sunrise:{bushveld:1,replies:1},
+    midday:{bushveld:.47,replies:.24,midday:.205},
+    sunset:{bushveld:.28,replies:.42,sunset:.33}
+  };
+  let day='sunrise';
+  const amount=name=>moods[day][name]??0;
   mix.gain.value = .64;
   mix.connect(destination);
   shore.gain.value = 0;
@@ -25,7 +33,8 @@ export function safariNature(ctx, destination = ctx.destination) {
       src.loop = true;
       src.loopEnd = decoded.duration;
       level.gain.setValueAtTime(0, start);
-      level.gain.linearRampToValueAtTime(volume, start + .85);
+      if(name!=='waterhole')levels.set(name,level.gain);
+      level.gain.linearRampToValueAtTime(name==='waterhole'?volume:amount(name), start + .85);
       src.connect(level);
       if (pan && ctx.createStereoPanner) {
         const side = ctx.createStereoPanner();
@@ -38,7 +47,7 @@ export function safariNature(ctx, destination = ctx.destination) {
       return name;
     } catch (error) {
       if (!closed) console.warn('Safari ambience unavailable', name, error);
-    }
+    } finally {loading.delete(name);}
   }
   return {
     ready: Promise.all([
@@ -47,6 +56,20 @@ export function safariNature(ctx, destination = ctx.destination) {
       // Keep the quiet mono lapping audible over the score at the bank.
       track('waterhole', shore, 0, bearing ? 2.4 : 1.7)
     ]),
+    timeOfDay(name) {
+      if(!Object.hasOwn(moods,name)||closed)return;
+      day=name;
+      let ready;
+      if(day!=='sunrise'&&!levels.has(day)&&!loading.has(day)){
+        loading.add(day);
+        ready=track(day,mix,0);
+      }
+      for(const [id,gain] of levels){
+        gain.cancelAndHoldAtTime?.(ctx.currentTime);
+        gain.setTargetAtTime(amount(id),ctx.currentTime,.32);
+      }
+      return ready;
+    },
     speaking(on) {
       if (talking === on || closed) return;
       talking = on;

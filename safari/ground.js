@@ -50,12 +50,15 @@ function patch(x,z) {
 // illustrated horizon; all geometry within the turnout stays opaque.
 const lightShader = `
   uniform sampler2D canopy;
+  uniform vec2 day;
   float sunlight(vec2 p) {
     return texture2D(canopy, (p-vec2(${ring}.,0.))/192.+.5).r;
   }
   vec3 aerial(vec3 c, float d) {
     float haze = 1.-exp(-d*d*.000081);
-    return mix(c,vec3(.78,.58,.32),haze);
+    vec3 tint=vec3(1.)+vec3(.035,.17,.32)*day.x-vec3(.145,.49,.64)*day.y;
+    vec3 horizon=vec3(.78,.58,.32)+vec3(-.19,.16,.44)*day.x+vec3(.04,-.28,-.23)*day.y;
+    return mix(c*tint,horizon,haze);
   }
 `;
 
@@ -366,6 +369,7 @@ function grass(group,canopy,shadows,seconds,clearing) {
     side:T.DoubleSide,
     vertexShader:`
       uniform float seconds;
+      uniform vec2 day;
       attribute vec4 plant;
       varying vec2 coords;
       varying vec4 grass;
@@ -376,7 +380,11 @@ function grass(group,canopy,shadows,seconds,clearing) {
         grass=plant;
         float longWave = sin(dot(position.xz,vec2(1.8,1.14))-seconds*1.9);
         float gust = sin(dot(position.xz,vec2(3.7,-2.2))-seconds*3.1);
-        p.xz += vec2(1.,.48)*plant.z*(.09+.073*longWave+.048*gust);
+        float sweep=sin(.49*p.x+.21*p.z-seconds*.94+.24*sin(.8*p.z));
+        float intensity=1.+.26*day.x-.24*day.y;
+        p.xz += vec2(1.,.48)*plant.z*intensity*(.083+.073*longWave+.039*gust+.143*sweep);
+        p.y-=plant.z*.032*sweep*sweep;
+        grass.y*=1.+.095*sweep*plant.w;
         // Keep lighting and shadow coordinates attached to the landscape.
         // Transform the eye vector back to local space (rigid yaw only).
         vec4 view = modelViewMatrix*vec4(p,1.);
@@ -486,6 +494,8 @@ function landmarks(group,soil,canopy,seconds,sky){
           vec3 clouds=texture2D(sky,vec2(u,altitude)).rgb;
           if(u>.88) clouds=mix(clouds,texture2D(sky,vec2(1.-u,altitude)).rgb,smoothstep(.88,1.,u));
           vec3 water=mix(vec3(.04,.19,.16),vec3(.30,.24,.12),smoothstep(5.4,8.8,length(q)+wave));
+          clouds=mix(clouds,vec3(.32,.57,.88)+clouds*.54,day.x);
+          clouds=mix(clouds,clouds*vec3(1.2,.4,.26)+vec3(.23,.047,.031),day.y);
           vec3 rgb=mix(water,clouds,.27+.67*fresnel);
           rgb*=sunlight(world)*(.96+.21*wave+.063*breeze);
           rgb+=glow*vec3(1.,.8,.43)*smoothstep(.24,.47,wave+.095*breeze);
@@ -528,7 +538,7 @@ function landmarks(group,soil,canopy,seconds,sky){
   geometry.setAttribute('tint',new T.Float32BufferAttribute(colors,1));
   geometry.computeVertexNormals();
   const rocks=new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{soil},
+    uniforms:{soil,canopy},
     vertexShader:`
       attribute float tint;
       varying vec3 p;
@@ -542,13 +552,14 @@ function landmarks(group,soil,canopy,seconds,sky){
       }`,
     fragmentShader:`
       uniform sampler2D soil;
+      ${lightShader}
       varying vec3 p;
       varying float light,d;
       void main(){
         vec3 patina=texture2D(soil,p.xy*.34+p.z*vec2(.14,.08)).rgb;
         float grain=texture2D(soil,p.zy*.76+p.x*vec2(.43,.06)).r;
         vec3 rock=vec3(.48,.32,.21)*(.58+grain*.58)+patina*.42;
-        vec3 rgb=mix(rock*light,vec3(.78,.58,.32),1.-exp(-d*d*.000081));
+        vec3 rgb=aerial(rock*light,d);
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`

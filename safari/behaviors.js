@@ -105,9 +105,10 @@ export function gesture(id,t,walk,{wings,neck,head,upperNeck,tail,tip,ears,trunk
       break;
     case 'curl':
       trunk.forEach((bone,i)=>{
-        const lift=envelope((phase-.026*i)*2.1)*(1-.52*walk);
-        bone.rotation.x=.086*sin(1.56*t-i*.54)-lift*(.24+.18*i);
-        bone.rotation.z=.106*sin(1.17*t-i*.5)+.12*lift;
+        const u=i/(trunk.length-1);
+        const lift=envelope((phase-.083*u)*2.1)*(1-.52*walk);
+        bone.rotation.x=.028*sin(1.56*t-i*.18)-lift*(.08+.18*u);
+        bone.rotation.z=.035*sin(1.17*t-i*.17)+.036*lift;
       });
       break;
   }

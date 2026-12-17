@@ -1,5 +1,10 @@
 import {gesture} from './behaviors.js';
+import {perform,emphasis,sprint} from './encounters.js';
+import {splitLips,lionMouth} from './encounter-parts.js';
+import {trunkChain,bindTrunk,elephantSprig} from './trunk.js';
 import {porcupine} from './porcupine.js';
+import {guardHairs} from './groom.js';
+import {eyes} from './eyes.js';
 // Runtime rigs for the 35 meshes in the Sunset Safari collection.
 // Mesh-local landmarks are measured in units of standing height, with +Z
 // forward and Y=0 at ground. The clips are illustrative, not motion capture.
@@ -19,9 +24,9 @@ const gait = {
   'thomsons-gazelle':[.51,.88,.37,[.07,.54,.05,.27,.047,.04,0,.02],[-.19,.575,-.31,.28,-.327,.04,0,.02]],
   'african-buffalo':[.62,1.38,.31,[.18,.68,.17,.27,.18,.09,-.069],[-.61,.72,-.76,.32,-.75,.09,-.091]],
   'bat-eared-fox':[.53,.76,.31,[.18,.51,.228,.24,.29,.052,0,-.11],[-.27,.51,-.39,.20,-.39,.052,0,-.10]],
-  'common-warthog':[.62,.93,.31,[.17,.63,.20,.24,.22,.07],[-.5,.64,-.64,.29,-.56,.07]],
+  'common-warthog':[.62,.93,.31,[.17,.63,.19,.24,.22,.07,-.076],[-.5,.64,-.61,.29,-.56,.07,.065]],
   'spotted-hyena':[.58,.91,.33,[.29,.62,.30,.27,.34,.07],[-.31,.59,-.45,.21,-.35,.07]],
-  'african-elephant':[.47,1.64,.31,[.16,.63,.17,.30,.18,.08],[-.31,.60,-.33,.27,-.33,.08]],
+  'african-elephant':[.47,1.64,.31,[.16,.63,.17,.30,.18,.08,-.051],[-.31,.60,-.33,.27,-.33,.08,.041]],
   hippopotamus:[.38,1.15,.185,[.23,.415,.20,.19,.26,.067],[-.74,.43,-.84,.18,-.8,.067]]
 };
 
@@ -33,7 +38,7 @@ const body = {
   'thomsons-gazelle':[.129,.56,.21,.8,-.34,.618],
   'african-buffalo':[.35,.71,.586,.805,-.73,.89],
   'bat-eared-fox':[.2,.59,.396,.776,-.397,.52],
-  'common-warthog':[.23,.71,.48,.60,-.675,.797],
+  'common-warthog':[.23,.71,.48,.60,-.714,.756],
   'spotted-hyena':[.32,.68,.51,.78,-.46,.685],
   'african-elephant':[.18,.75,.327,.825,-.48,.686],
   hippopotamus:[.47,.69,.764,.79,-.99,.82],
@@ -152,64 +157,33 @@ function repairGazelle(geo,xyz,H,origin){
 // Solve rotations and joint offsets from a planted paw trajectory. In
 // stance, paw speed cancels forward travel. On recovery, the wrist folds
 // forwards and the hock folds backwards. Lift and landing have zero slope.
-function step(leg, cycle, stride, amount, H, bob){
+function step(leg, cycle, stride, amount, H, bob,run){
   const {upper,knee,foot,front,side,mark,cub}=leg;
   const [z0,y0,kz,ky,az,ay,offset=0]=mark;
-  const phase=(cycle+(front ? .76 : 0)+(side>0 ? .5 : 0))%1;
-  const contact=.62;
+  // A gallop lands in close pairs instead of speeding up the walk.
+  const phase=(cycle+(front?.76-.225*run:0)+(side>0?.5-.394*run:0))%1;
+  const contact=.62-.275*run;
   const u=clamp((phase-contact)/(1-contact),0,1);
   const travel=(contact*.5-phase+u*u*(3-2*u))*stride;
   const swing=sin(u*Math.PI)**2;
   const footZ=az+side*offset+amount*(travel-side*offset*.83);
-  const footY=ay+amount*.106*stride*swing;
+  const footY=ay+amount*(.106-.009*run)*stride*swing;
   const fraction=(y0-ky)/(y0-ay);
   const kneeZ=kz+side*offset*.5+(footZ-az-side*offset)*fraction+
-    amount*stride*swing*(cub ? .58 : 1)*(front ? .133 : -.117);
+    amount*stride*swing*(cub ? .58 : 1-.32*run)*(front ? .133 : -.117);
   const kneeY=ky+bob*(1-fraction)+(footY-ay)*fraction;
   const restKneeZ=kz+side*offset*.5, restFootZ=az+side*offset;
   const alpha=Math.atan2(restKneeZ-z0,y0-ky)-Math.atan2(kneeZ-z0,y0+bob-kneeY);
   const beta=Math.atan2(restFootZ-restKneeZ,ky-ay)-Math.atan2(footZ-kneeZ,kneeY-footY);
   upper.rotation.x=alpha;
   knee.rotation.x=beta-alpha;
-  foot.rotation.x=-beta+amount*.21*swing*cos(u*Math.PI);
+  foot.rotation.x=-beta+amount*(.21+.19*run)*swing*cos(u*Math.PI);
   function offsetBone(bone, angle, dy, dz){
     bone.position.y=H*(cos(angle)*dy+sin(angle)*dz);
     bone.position.z=H*(cos(angle)*dz-sin(angle)*dy);
   }
   offsetBone(knee,alpha,kneeY-y0-bob,kneeZ-z0);
   offsetBone(foot,beta,footY-kneeY,footZ-kneeZ);
-}
-
-// Some triangles on the elephant's flanks face into its body. Match their
-// winding to the rest of the skin, including one reversed patch of normals.
-// Work on the private render geometry, leaving the original GLB untouched.
-function repairFlanks(geometry){
-  const {position,normal}=geometry.attributes;
-  if(!normal || !geometry.index)return;
-  const indices=geometry.index.array;
-  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3(), average=new T.Vector3();
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
-    if(Math.abs(x)>.14 && y>.05 && y<.20 && z>-.18 && z<.02 && x*normal.getX(i)<-.1){
-      a.fromBufferAttribute(normal,i).negate();
-      normal.setXYZ(i,a.x,a.y,a.z);
-    }
-  }
-  for(let i=0;i<indices.length;i+=3){
-    const p=indices[i],q=indices[i+1],r=indices[i+2];
-    a.fromBufferAttribute(position,p);
-    b.fromBufferAttribute(position,q);
-    c.fromBufferAttribute(position,r);
-    const side=(a.x+b.x+c.x)/3;
-    const y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3;
-    if(Math.abs(side)<.085||y<.045||y>.28||z<-.40||z>.14)continue;
-    const face=b.sub(a).cross(c.sub(a));
-    average.fromBufferAttribute(normal,p);
-    average.add(c.fromBufferAttribute(normal,q)).add(c.fromBufferAttribute(normal,r));
-    if(face.dot(average)<0){
-      indices[i+1]=r;indices[i+2]=q;
-    }
-  }
 }
 
 // Fit the standing cheetah before binding. The source feet align almost
@@ -239,7 +213,7 @@ function fitCheetah(geo,xyz,H,origin,cub,limb){
   geo.computeBoundingBox();
 }
 
-export function rigAnimal(root,id,cub=false){
+export function rigAnimal(root,id,cub=false,high=true){
   if(id==='cape-porcupine')return porcupine(root);
   const original=root.getObjectByProperty('isMesh',true);
   const idle={stride:0,period:1,heading:0,update(){}};
@@ -249,7 +223,6 @@ export function rigAnimal(root,id,cub=false){
   const data=body[id]||birds[id];
   if(!data&&!winged) return idle;
   const geo=original.geometry.clone();
-  if(id==='african-elephant') repairFlanks(geo);
   if(id==='african-monarch') geo.rotateX(Math.PI/2);
   if(id==='bat-eared-fox') geo.rotateY(.419);
   geo.computeBoundingBox();
@@ -261,6 +234,7 @@ export function rigAnimal(root,id,cub=false){
     (position.getX(i)-origin.x)/H,(position.getY(i)-origin.y)/H,(position.getZ(i)-origin.z)/H
   ]);
   if(id==='thomsons-gazelle') repairGazelle(geo,xyz,H,origin);
+  const lip=id==='lion'?splitLips(geo,xyz):null;
   const [stride=0,period=1,cut,fore,hind]=gait[id]||[];
   const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
   if(id==='cheetah')fitCheetah(geo,xyz,H,origin,cub,limb);
@@ -302,6 +276,7 @@ export function rigAnimal(root,id,cub=false){
   const legs=[];
   const isElephant=id==='african-elephant';
   let wings,neck,upperNeck,head,tail,tip,trunk,tongue,left,right,ears;
+  let jaw,openMouth,sprig;
   if(winged){
     left=joint('left wing',spine,0,.5,.28);
     right=joint('right wing',spine,0,.5,-.28);
@@ -313,6 +288,11 @@ export function rigAnimal(root,id,cub=false){
       upperNeck=joint('upper neck',neck,(nz+hz)*.5,(ny+hy)*.5);
     }
     head=joint('head',upperNeck||neck,cub?hz-.026:hz,hy);
+    if(lip){
+      jaw=joint('lower jaw',head,.679,.664,.104);
+      openMouth=lionMouth(head,jaw,H,lip,xyz);
+      openMouth(0);
+    }
     const halfWidth=(bounds.max.x-bounds.min.x)/(2*H);
     if(bird){
       wings=[-1,1].map(side=>joint(side>0?'left wing':'right wing',spine,
@@ -340,9 +320,9 @@ export function rigAnimal(root,id,cub=false){
         joint('tail end',tail,tz-.14,ty-.24);
     }
     if(isElephant){
-      trunk=[];
-      for(const [z,y] of [[.47,.61],[.47,.46],[.45,.325],[.39,.206]])
-        trunk.push(joint('trunk '+(trunk.length+1),trunk.at(-1)||head,z,y));
+      trunk=trunkChain(head,joint);
+      sprig=elephantSprig(skin,trunk.at(-1),H);
+      sprig(-1,0);
     }
     if(isElephant || id==='zebra' || id==='bat-eared-fox'){
       ears=[-1,1].map(side=>{
@@ -364,18 +344,17 @@ export function rigAnimal(root,id,cub=false){
     }
     xyz.forEach(([x,y,z],i)=>{
       const [foot,legMix]=limb?limb(i):[];
-      if(isElephant && z>.27 && y<.701 && !legMix){
-        // Keep the lateral tusks rigid with the skull. The tapering end
-        // of the trunk curls back towards the feet in the rest mesh.
-        const center=1-smoothstep(abs(x),.043,.083);
-        const reach=y<.34?1:smoothstep(z,.275,.385);
-        const influence=center*reach;
-        const segment=y>.53?0:y>.394?1:y>.267?2:3;
-        const pivot=[.61,.46,.325,.206][segment];
-        weight(i,trunk[segment],1-smoothstep(y,pivot-.062,pivot+.062),
-          trunk[segment-1]||head,influence);
-        weights[i*4+2]=1-influence;
-        jointIndices[i*4+2]=head.slot;
+      if(lip&&z>.665&&y>.592&&x>.01){
+        weight(i,jaw,lip(i),head);
+        return;
+      }
+      if(id==='common-warthog'&&z<-.696&&y>.3&&abs(x)<.035&&!legMix){
+        const tether=smoothstep(-z,.703,.744);
+        weight(i,tip,1-smoothstep(y,.465,.591),tail,tether);
+        return;
+      }
+      if(isElephant&&z>.317&&y<.707&&!legMix){
+        bindTrunk(i,x,y,z,trunk,head,weight,jointIndices);
         return;
       }
       let tailMix=tail?smoothstep(tz-z,-.028,stride ? .092 : .23):0;
@@ -417,7 +396,8 @@ export function rigAnimal(root,id,cub=false){
         else weight(i,head,smoothstep(u,.73,1.03),upperNeck,blend);
         return;
       }
-      const neckBlend=bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):
+      const neckBlend=lip?smoothstep(y,.30,.65)*smoothstep(z,.14,.52):
+        bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):
         smoothstep(z+.19*(y-ny),nz-.077,nz+.14);
       const skull=bird?smoothstep(y,hy-.052,hy+.056):smoothstep(z,hz-.07,hz+.074);
       weight(i,head,skull,neck,neckBlend*smoothstep(y,.09,.34));
@@ -441,24 +421,28 @@ export function rigAnimal(root,id,cub=false){
   skin.bind(new T.Skeleton(bones));
   original.parent.add(skin);
   original.removeFromParent();
+  if(id==='lion'||id==='common-warthog')guardHairs(skin,id,xyz,H,high);
+  const blink=high&&head?eyes(id,head,H,head.pivot.clone().sub(origin)):null;
   const restY=spine.position.y;
-  const joints={wings,neck,head,upperNeck,tail,tip,ears,trunk,tongue};
-  function update(t,walkAmount=0){
+  const joints={wings,neck,head,upperNeck,tail,tip,ears,trunk,tongue,openMouth,sprig};
+  function update(t,walkAmount=0,s=-1,day='sunrise',gaitClock=t){
     if(winged){
       const flutter=id==='african-monarch' ? .56 : 1.2;
-      const open=smoothstep(cos(t*1.6),-.74,.42);
+      const open=Math.max(emphasis(id,s),smoothstep(cos(t*(day==='sunset'?1.15:1.6)),-.74,.42));
       const flap=.09+.18*open+open*(.6*sin(t*TAU*5.4*flutter)+.1*sin(t*TAU*10.8*flutter));
       left.rotation.z=flap;
       right.rotation.z=-flap;
       return;
     }
     const walk=clamp(walkAmount,0,1);
-    const cycle=t/period;
+    const cycle=gaitClock/period;
     const pulse=sin(cycle*TAU*2);
-    const bob=walk*stride*(-.04+.014*pulse);
+    const run=id==='common-warthog'?sprint(s)*walk:0;
+    const length=stride+(1.04-stride)*run;
+    const bob=walk*stride*(-.04+.014*pulse)+run*(.018+.027*sin(TAU*cycle-.51));
     spine.position.y=restY+H*bob;
     spine.scale.x=1+.009*sin(t*(bird?4.1:2.05));
-    for(const leg of legs) step(leg,cycle,stride,walk,H,bob);
+    for(const leg of legs) step(leg,cycle,length,walk,H,bob,run);
     const look=sin(.83*t+.5*sin(t*.53));
     const scan=bird?Math.tanh(4*look)*.41:look*.16;
     const nod=.05*sin(1.32*t)+.026*sin(.31*t);
@@ -484,6 +468,8 @@ export function rigAnimal(root,id,cub=false){
       }
     }
     gesture(id,t,walk,joints);
+    perform(id,s,t,joints,day);
+    blink?.(t,id==='lion'?emphasis(id,s):0);
   }
   return {stride,period,heading:0,update};
 }

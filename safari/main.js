@@ -1,15 +1,20 @@
 import * as T from '../vendor/three.module.min.js';
 import {habitat,eye} from './habitat.js';
-import {animal,populate} from './wildlife.js';
+import {featured,populate} from './wildlife.js';
+import {times,readDay,timeName} from './daylight.js';
+import {closeup} from './closeup.js';
+import {fieldLife} from './field-life.js';
+import {photograph} from './photography.js';
+import {windows} from './encounters.js';
 import {roster} from './roster.js';
 import {species} from './species.js';
 import {headset} from './xr.js';
 
-import {createDrive} from './drive.js';
+import {createDrive,warthogRun} from './drive.js';
 import {createControls} from './controls.js';
 import {drawMap} from './map.js';
-import {tourAudio} from './tour-audio.js?v=chima1';
-import {fieldGuide} from './guide.js?v=chima1';
+import {tourAudio} from './tour-audio.js?v=days1';
+import {fieldGuide} from './guide.js?v=days1';
 
 const $=id=>document.getElementById(id);
 const {clamp}=T.MathUtils;
@@ -25,16 +30,8 @@ renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
 renderer.xr.enabled=true;
 renderer.xr.setReferenceSpaceType('local');
 const park=habitat(scene,renderer);
-const studyBackground=document.createElement('canvas');
-studyBackground.width=studyBackground.height=512;
-const ctx=studyBackground.getContext('2d');
-const gradient=ctx.createRadialGradient(256,182,15,256,182,345);
-gradient.addColorStop(0,'#508383');
-gradient.addColorStop(.7,'#1c4447');
-gradient.addColorStop(1,'#0c282e');
-ctx.fillStyle=gradient;ctx.fillRect(0,0,512,512);
-const studioVR=new T.Color(0x143236), light=new T.CanvasTexture(studyBackground);
-light.colorSpace=T.SRGBColorSpace;
+const wildlife=fieldLife(park.landscape,park.field);
+const studio=closeup(scene,park);
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 let current=null, position=0, requested=0, busy=0, exploring=false, focused=false, frozen=motion.matches;
 let group, t=0, last=0, azimuth=0, tilt=0, zoom=1, auto=true, audio=false;
@@ -45,14 +42,50 @@ const controls=createControls(seat);
 const road=createDrive(park.landscape,()=>group?.others||[]);
 const galleryPreview=new URLSearchParams(location.search).get('preview')==='1';
 const sound=tourAudio($('audio'),galleryPreview);
-const notebook=fieldGuide(select,sound);
-let backdrop=scene.background;
+let day=galleryPreview?'sunrise':readDay();
+const notebook=fieldGuide(select,sound,()=>day);
+const journal=notebook.journal;
+let cue=-1,welcomePlayed=false,snap=false,autoPhoto=false,waitingForNote=false;
+let noticeTimer;
+function notice(text){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=text;$('notice').hidden=false;
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,2600);
+}
+function chooseDay(next,initial=false){
+  if(!times.includes(next))return;
+  day=next;
+  $('time').value=day;
+  $('time-menu').title=timeName(day)+' · Change time of day';
+  document.body.dataset.time=day;
+  for(const button of document.querySelectorAll('#times button')){
+    button.setAttribute('aria-pressed',String(button.dataset.time===day));
+  }
+  park.setTime(day,initial||motion.matches);
+  sound.timeOfDay(day);
+  if(!initial){
+    try{localStorage.setItem('safari.day',day);}catch{/* Session only. */}
+  }
+}
+chooseDay(day,true);
+$('time').onchange=e=>chooseDay(e.target.value);
+for(const b of document.querySelectorAll('#times button'))b.onclick=()=>chooseDay(b.dataset.time);
 const guide=$('book');
+// Opening a journal entry or leaving the page can interrupt the welcome.
+// Resume at the current animal once the visitor returns to the drive.
+function resumeIntro(){
+  if(welcomePlayed&&cue<0&&exploring&&!manual&&!loading&&!road.driving&&
+     !guide.open&&!document.hidden&&!menu&&sound.elapsed('welcome')===null)speak();
+}
+guide.addEventListener('close',resumeIntro);
+document.addEventListener('visibilitychange',resumeIntro);
 const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
   select, togglePause:pause, isPaused:()=>frozen, isDrivingGesture:()=>gripping,
   onRequest(){if(!choseSound&&!audio)sound.unlock();},
   onDenied(){if(!audio)sound.set(false);},
-  onMenu(open){menu=open;releaseInputs();if(manual)road.brake();},
+  onMenu(open){menu=open;sound.pause(frozen||menu);releaseInputs();if(manual)road.brake();},
+  day:()=>day,chooseDay,days:times,seen:journal.seen,photos:journal.photos,
+  replay:replay,photo:takePhoto,
   nearby:road.nearby,
   getTrip:()=>({driving:road.driving,manual,speed:stats.speed||0,distance:stats.distance||0,
     label:pending?species[pending.id].name:'',warning:stats.warning,near:stats.closest?species[stats.closest.id].name:'',range:stats.range,position:stats})
@@ -69,24 +102,68 @@ function updateFov(){
   camera.fov=fov/(focused?1:zoom);
   camera.updateProjectionMatrix();
 }
+// Keep the route and animal positions fixed. Ease the desktop lens closer
+// at a stop, leaving space for a full crossing and both lions. Projection
+// in the headset always belongs to the XR session.
+function frameStop(delta,vr){
+  let target=1;
+  if(current&&exploring&&!manual&&!focused&&!road.driving&&!galleryPreview&&!vr){
+    const available=T.MathUtils.smoothstep(camera.aspect,1.02,1.55);
+    const gain=current.companion?.45:current.id==='common-warthog'?.81:
+      clamp(1.38-current.height*.83,0,.78);
+    target+=gain*available;
+  }
+  const z=focused||vr||frozen||!exploring?target:T.MathUtils.damp(camera.zoom,target,4.2,delta);
+  if(camera.zoom!==z){
+    camera.zoom=Math.abs(z-target)<.001?target:z;
+    camera.updateProjectionMatrix();
+  }
+}
 resize();
 addEventListener('resize',resize);
 function center(){
   azimuth=0;tilt=0;zoom=1;auto=true;
-  spin=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? -.16 : current?.id==='cape-porcupine'?-.85:-1.22;
+  spin=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? -.16 : current?.id==='cape-porcupine'?-.85:current?.id==='african-elephant'?-.94:current?.id==='lion'?-.96:-1.07;
   roll=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? .9 : .08;
   updateFov();
 }
 
 let choseSound=false;
-function speak(){
-  if(audio&&!manual&&!road.driving&&!guide.open)sound.narrate(current?.id);
+function speak(introduce=false){
+  if(galleryPreview||guide.open||!current||road.driving)return;
+  if(introduce&&audio&&!welcomePlayed){
+    welcomePlayed=true;
+    cue=-1;
+    sound.narrate('welcome',null,()=>{if(!manual)speak();});
+    return;
+  }
+  if(manual)return;
+  cue=0;waitingForNote=audio;
+  if(audio){
+    const model=current;
+    sound.narrate(model.id).finally(()=>{if(current===model)waitingForNote=false;});
+  }
 }
+function replay(){
+  if(!current||road.driving||manual)return;
+  setPause(false);
+  if(!audio){
+    cue=0;
+    sound.narrate(current.id,()=>{});
+  }else speak();
+}
+function takePhoto(){
+  if(current&&exploring&&!road.driving&&!manual&&!galleryPreview)snap=true;
+}
+$('shutter').onclick=takePhoto;
+$('replay').onclick=replay;
 function toggleSound(){
   choseSound=true;
   audio=!audio;
   sound.set(audio);
-  speak();refresh();
+  if(audio)speak();
+  else if(exploring&&cue<0&&!manual&&!road.driving)cue=0;
+  refresh();
 }
 function startSound(){
   if(!galleryPreview&&!choseSound&&!audio){audio=true;sound.set(true);}
@@ -99,6 +176,7 @@ $('fullscreen').onclick=async()=>{
 };
 function setPause(value){
   frozen=value;
+  sound.pause(frozen||menu);
   if(value && manual){releaseInputs();road.brake();}
   $('pause').setAttribute('aria-pressed',value);
   $('pause').title=value?'Resume':'Pause';
@@ -118,6 +196,7 @@ function refresh(){
   $('intro').hidden=exploring;
   $('visit').hidden=!exploring||trip;
   $('hint').hidden=exploring;
+  $('time-menu').hidden=!exploring;
   $('journey').hidden=!trip;
   $('journey').dataset.manual=String(manual);
   $('tripTag').textContent=manual?'Free drive':'On the trail';
@@ -149,7 +228,9 @@ $('find').onclick=center;
 $('prev').onclick=()=>change(-1);
 $('next').onclick=()=>change(1);
 $('begin').onclick=()=>{
-  startSound();exploring=true;setPause(false);center();refresh();speak();
+  startSound();exploring=true;setPause(false);
+  if(current){notebook.mark(position);autoPhoto=true;}
+  center();refresh();speak(true);
 };
 if(galleryPreview){document.head.insertAdjacentHTML('beforeend','<style>header,main,#hint,#status{visibility:hidden!important}</style>');exploring=true;setPause(false);}
 function change(delta){
@@ -165,14 +246,16 @@ function arrived(model){
   if(!loading)requested=position;
   focused=model.height<.48;
   manual=false;
-  notebook.mark(position);
+  if(exploring&&!galleryPreview)notebook.mark(position);
+  autoPhoto=exploring&&!galleryPreview;snap=false;
   center();
   refresh();
-  if(exploring)speak();
+  if(exploring)speak(!welcomePlayed&&position===0);
   if(!group)group=populate(park.landscape);
 }
 async function select(n,landing=false){
   const i=(n%roster.length+roster.length)%roster.length;
+  const fromHome=!exploring;
   if(!landing)exploring=true;
   notebook.close();
   if(!landing)setPause(false);
@@ -180,6 +263,10 @@ async function select(n,landing=false){
   if(!manual&&!loading&&i===position&&current&&!road.driving){
     focused=current.height<.48;
     manual=false;
+    if(!landing&&!galleryPreview){
+      notebook.mark(i);autoPhoto=true;
+      if(fromHome||cue<0)speak();
+    }
     center();refresh();return;
   }
   if(pending && i===roster.indexOf(pending.id) && !loading){
@@ -194,7 +281,7 @@ async function select(n,landing=false){
   status.style.pointerEvents='none';
   status.textContent='Finding '+species[id].name.toLowerCase()+'…';
   try{
-    const model=await animal(id);
+    const model=await featured(id);
     if(turn!==busy){model.dispose();return;}
     loading=false;
     status.textContent='';
@@ -202,10 +289,11 @@ async function select(n,landing=false){
     focused=false;
     center();
     if(!current||landing){
+      if(landing){cue=-1;sound.stop();}
       road.start(current,model,{...fit(renderer.xr.isPresenting),instant:true});
       arrived(model);
     }else{
-      sound.stop();
+      sound.stop();cue=-1;autoPhoto=false;snap=false;
       if(road.driving)road.retarget(model);
       else road.start(current,model,fit(renderer.xr.isPresenting));
       pending=model;
@@ -232,7 +320,7 @@ function takeWheel(){
     pending=null;
     requested=position;
     manual=exploring=true;
-    sound.stop();
+    sound.stop();cue=-1;autoPhoto=false;snap=false;
     center();refresh();
   }
 }
@@ -240,7 +328,7 @@ function autoDrive(){
   releaseInputs();setPause(false);center();
   if(!loading)select(position+1);
 }
-$('explore').onclick=()=>{startSound();takeWheel();};
+$('explore').onclick=()=>{startSound();takeWheel();speak(true);};
 $('manual').onclick=$('takeWheel').onclick=takeWheel;
 $('finishDrive').onclick=autoDrive;
 const held=new Set();
@@ -282,7 +370,8 @@ renderer.xr.addEventListener('sessionstart',()=>{
   if(!road.driving)setPause(false);
   releaseInputs();
   center();refresh();
-  if(wasSilent)speak();
+  if(current&&!manual&&!road.driving){notebook.mark(position);autoPhoto=true;}
+  if(wasSilent)speak(true);
 });
 renderer.xr.addEventListener('sessionend',()=>{
   sound.setSession(null);
@@ -331,7 +420,7 @@ canvas.onpointerup=e=>{
 };
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001));};
 addEventListener('keydown',e=>{
-  if(guide.open||renderer.xr.isPresenting)return;
+  if(guide.open||renderer.xr.isPresenting||e.target.tagName==='SELECT')return;
   if(e.repeat && arrows[e.key]){e.preventDefault();return;}
   if(manual && e.code==='Space'){e.preventDefault();parkNow();return;}
   const id=keys[e.key.toLowerCase()]||(manual&&arrows[e.key]);
@@ -349,6 +438,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='Home')center();
   else if(e.key==='Escape'){if(focused)study();else if(road.driving)pause();else{exploring=false;select(0,true);}}
   else if(e.key.toLowerCase()==='g')$('guide').click();
+  else if(e.key.toLowerCase()==='p'&&!e.ctrlKey&&!e.metaKey)takePhoto();
   else if(e.key.toLowerCase()==='c')study();
   else if(e.code==='Space'&&e.target.tagName!=='BUTTON')pause();
   else return;
@@ -378,22 +468,30 @@ function encounter(dt,vr,axes){
   const {parent,display,pool,extent,height,rig}=current;
   if(focused){
     if(parent.parent!==scene)scene.add(parent);
-    pool.visible=false;
     const span=Math.max(extent.z,extent.x,height);
     const room=vr?1.45:2*2.25*Math.tan(camera.fov*Math.PI/360);
     const narrow=!vr && camera.aspect<1;
-    const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*.75/span)*zoom;
-    parent.scale.setScalar(current.id==='cape-porcupine'&&!narrow?factor*.86:factor);
+    const elephant=current.id==='african-elephant';
+    const wideSubject=['lion','cape-porcupine','common-warthog'].includes(current.id);
+    const width=narrow&&wideSubject?.838:elephant&&narrow?.628:.75;
+    const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*width/span)*zoom;
+    parent.scale.setScalar(current.id==='cape-porcupine'&&!narrow?factor*.82:factor);
     display.position.y=-height*.5;
+    // The lifted trunk and leaves extend well past the standing silhouette.
+    display.position.z=pool.position.z=elephant?-height*(narrow?.316:.17):0;
     parent.position.set(0,eye+(vr?.05:room*(narrow?.109:.085)),-2.25);
     parent.rotation.set(roll,spin,0,'XYZ');
-    rig.update(t,0);
+    if(current.id==='common-warthog'){
+      const move=warthogRun(cue,1.54,height,rig.stride,rig.period);
+      current.groundOffset=1.54-move.cross;
+      rig.update(t,move.weight,cue,day,move.gaitClock);
+    }else rig.update(t,0,cue,day);
     return;
   }
   if(Math.abs(axes.throttle)<.035)lockThrottle=false;
   if(Math.abs(axes.throttle)>.055&&!lockThrottle&&!loading&&!frozen&&!menu&&!manual)takeWheel();
   if(lockThrottle||loading)axes.throttle=0;
-  stats=road.update(dt,t,current,{...fit(vr),...axes});
+  stats=road.update(dt,t,current,{...fit(vr),...axes,cue,day});
   if(stats.arrived){
     lockThrottle=true;
     releaseInputs();
@@ -433,15 +531,36 @@ renderer.setAnimationLoop((now,frame)=>{
   }
   const dt=frozen||guide.open||menu?0:delta;
   t+=dt;
+  if(current&&cue>=0&&dt){
+    const clock=sound.elapsed(current.id);
+    if(clock!==null)cue=Math.max(0,clock);
+    else if(!waitingForNote)cue+=dt;
+  }
   if(current)encounter(dt,vr,axes);
+  frameStop(delta,vr);
   park.field.visible=!focused;
-  scene.background=focused?(vr?studioVR:light):backdrop;
-  if(!focused){park.update(t);group?.update(t,stats);}
+  studio(current,focused,roll);
+  park.update(t,delta);
+  if(!focused){
+    group?.update(t,stats,dt,day);
+    wildlife(t,dt,stats,day,current,group?.others||[]);
+  }
   if(!vr){
     camera.position.set(0,0,0);
     camera.rotation.set(focused?0:tilt,focused?0:azimuth,0,'YXZ');
   }
   renderer.render(scene,camera);
+  if(current&&!guide.open&&!manual&&!road.driving&&!galleryPreview&&(snap||autoPhoto&&journal.ready&&park.ready)){
+    const id=current.id,manualShot=snap;
+    if(!journal.needsPhoto(id))autoPhoto=false;
+    if(manualShot||autoPhoto&&cue>=(windows[id]?.[1]??2)){
+      try{
+        const still=photograph(renderer,scene,seat,camera,current,manualShot);
+        if(still)journal.save(id,still,day,manualShot,notice);
+      }catch{if(manualShot)notice('Photo unavailable. Please try again.');}
+      snap=false;autoPhoto=false;
+    }
+  }
   if(audio){
     // Use the same world-space right axis as the just-rendered view.
     const view=(vr?renderer.xr.getCamera():camera).matrixWorld.elements;

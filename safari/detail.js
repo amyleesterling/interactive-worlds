@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {localModels} from './roster.js';
 
 // Cubic Hermite midpoints follow the tangent planes at both ends of an
 // edge. Keep UV splits, and pin edges with split normals to avoid cracks.
@@ -65,7 +66,7 @@ function refine(source){
 // shared texture, or retain full-resolution maps at previous stops.
 export function encounterDetail(root,id){
   const skins=[];
-  root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);});
+  root.traverse(o=>{if(o.isSkinnedMesh&&!o.userData.strands)skins.push(o);});
   let active=false,version=0,hi;
   const base=skins.map(o=>[o.geometry,o.material]);
   return async (on,textures=true)=>{
@@ -87,7 +88,7 @@ export function encounterDetail(root,id){
       o.geometry=source.index.count<15000 && id!=='cape-porcupine'?refine(first):first;
       if(o.geometry!==first)first.dispose();
     }
-    if(!textures||id==='zebra'||id==='cape-porcupine')return;
+    if(!textures||id==='zebra'||localModels.has(id))return;
     try{
       const map=await new T.TextureLoader().loadAsync(new URL('./assets/detail/'+id+'.webp',import.meta.url).href);
       if(version!==turn){map.dispose();return;}

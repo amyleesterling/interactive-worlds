@@ -1,7 +1,7 @@
-import {roster} from './roster.js';
+import {roster,portraits} from './roster.js';
 import {species} from './species.js';
+import {fieldJournal} from './journal.js';
 
-const key = 'first-light.sightings.v1';
 const $ = id => document.getElementById(id);
 const normalize = value => value.toLowerCase().replace(/[’']/g,'').replace(/[-\s]+/g,' ').trim();
 const groupOf = id => {
@@ -11,22 +11,19 @@ const groupOf = id => {
   return 'Mammal';
 };
 
-export function fieldGuide(select,sound) {
+export function fieldGuide(select,sound,getDay=()=>'sunrise') {
   const book = $('book'), pages = $('guide-pages'), grid = $('grid');
   const search = $('guide-search'), filter = $('guide-filter'), results = $('guide-results');
-  const sightings = new Set();
-  let current = -1, playing = null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved)) for(const id of saved) if(roster.includes(id)) sightings.add(id);
-    if(sightings.size) $('guide-saved').textContent = 'Sightings are saved in this browser.';
-  } catch { /* The guide also works without storage. */ }
+  const journal=fieldJournal(),sightings=journal.seen;
+  let current = -1, playing = null, personal=false;
 
   const entries = roster.map((id,i)=>{
     const info = species[id], group = groupOf(id);
     const card = $('guide-page').content.firstElementChild.cloneNode(true);
     const drive = card.querySelector('.drive'), link = card.querySelector('a');
     const listen = card.querySelector('.listen');
+    const photo=card.querySelector('.memory');
+    photo.onclick=()=>{stopNote();journal.open(id);};
     function showPlayback(active) {
       listen.classList.toggle('playing',active);
       listen.querySelector('span').textContent = active ? 'Stop' : 'Listen';
@@ -48,20 +45,37 @@ export function fieldGuide(select,sound) {
     card.querySelector('p').textContent = info.note;
     const icon = card.querySelector('i');
     icon.style.backgroundPosition = (i%7)/6*100+'% '+Math.floor(i/7)/4*100+'%';
-    if(id==='cape-porcupine')icon.style.background='url(assets/porcupine.webp) center/contain no-repeat';
+    if(portraits[id])icon.style.background='url('+portraits[id]+') center/contain no-repeat';
     link.href = info.source;
     link.setAttribute('aria-label','Source for '+info.name+' (opens in a new tab)');
     drive.dataset.id = id;
     drive.onclick = ()=>{close();select(i);};
     grid.append(card);
-    return {id,group,card,drive,listen,keywords:normalize(info.name+' '+info.latin+' '+id)};
+    return {id,group,card,drive,listen,photo,keywords:normalize(info.name+' '+info.latin+' '+id)};
   });
   function refresh(){
     $('tally').textContent = sightings.size+' / '+roster.length+' seen';
     $('sightings').max = roster.length;
     $('sightings').value = sightings.size;
-    entries.forEach(({id,card,drive},i)=>{
+    const hint=$('journal-hint');
+    hint.hidden=!personal;
+    hint.textContent=sightings.size===0?'Visit an animal to add your first sighting.':
+      (sightings.size===roster.length?'You’ve seen all 35 species! ':'')+
+      'Open a photo to write a note or save it to your device. Use Photo on the drive to replace it.';
+    entries.forEach(({id,card,drive,photo},i)=>{
       const here = i===current, seen = sightings.has(id);
+      const image=journal.photos.get(id);
+      photo.hidden=!personal||!seen;
+      const thumb=photo.querySelector('img');
+      if(image&&thumb.src!==image.url)thumb.src=image.url;
+      thumb.hidden=!image;
+      card.querySelector('i').hidden=personal&&seen&&!!image;
+      const label=image?'View photo and notes':'Add a note';
+      photo.querySelector('.caption').textContent=journal.caption(id)+' · '+label;
+      photo.setAttribute('aria-label',label+' for '+species[id].name);
+      const note=card.querySelector('.personal');
+      note.textContent=journal.records.get(id)?.text||'';
+      note.hidden=!personal||!note.textContent;
       card.querySelector('.guide-check').textContent = here?'Here':seen?'✓ Seen':'';
       card.classList.toggle('here',here);
       drive.setAttribute('aria-current',String(here));
@@ -76,7 +90,7 @@ export function fieldGuide(select,sound) {
     for(const entry of entries){
       const allowed = choice==='all' || choice===entry.group ||
         (choice==='seen' && sightings.has(entry.id)) || (choice==='unseen' && !sightings.has(entry.id));
-      entry.card.hidden = !(allowed && entry.keywords.includes(query));
+      entry.card.hidden = !(allowed && (!personal||sightings.has(entry.id)) && entry.keywords.includes(query));
       if(entry.card.hidden && playing===entry.id)sound.stop();
       if(!entry.card.hidden) matches++;
     }
@@ -90,11 +104,23 @@ export function fieldGuide(select,sound) {
     filter.value = 'all';
     apply();
   }
+  function section(value){
+    stopNote();
+    personal=value;
+    book.classList.toggle('collection',personal);
+    $('my-sightings').setAttribute('aria-pressed',String(personal));
+    $('all-animals').setAttribute('aria-pressed',String(!personal));
+    filter.querySelector('optgroup').hidden=personal;
+    filter.options[0].textContent=personal?'All sightings':'All species';
+    refresh();clear();
+  }
+  $('all-animals').onclick=()=>section(false);
+  $('my-sightings').onclick=()=>section(true);
+  journal.onChange(()=>{if(book.open)refresh();});
   function open(){
     if(book.open) return;
     sound.stop();
-    refresh();
-    clear();
+    section(false);
     book.showModal();
     const currentCard = entries[current]?.card;
     if(currentCard) currentCard.scrollIntoView({block:'start',behavior:'instant'});
@@ -109,15 +135,7 @@ export function fieldGuide(select,sound) {
     if(book.open){refresh();apply();}
   }
   function record(id){
-    if(!sightings.has(id)){
-      sightings.add(id);
-      try{
-        localStorage.setItem(key,JSON.stringify([...sightings]));
-        $('guide-saved').textContent = 'Sightings are saved in this browser.';
-      }catch{
-        $('guide-saved').textContent = 'Sightings last until this page closes.';
-      }
-    }
+    journal.mark(id,getDay());
   }
   $('guide').onclick = open;
   $('close').onclick = close;
@@ -133,7 +151,7 @@ export function fieldGuide(select,sound) {
     if(!e.target.matches('button') || !['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
     e.preventDefault();
     const visible = entries.filter(entry=>!entry.card.hidden);
-    const control = e.target.matches('.listen')?'listen':'drive';
+    const control = e.target.matches('.listen')?'listen':e.target.matches('.memory')?'photo':'drive';
     const i = visible.findIndex(entry=>entry[control]===e.target);
     const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     const next = {ArrowDown:i+columns,ArrowUp:i-columns,ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:visible.length-1};
@@ -144,5 +162,5 @@ export function fieldGuide(select,sound) {
     const b = book.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) close();
   };
-  return {mark,record,open,close,depart(){current=-1;}};
+  return {mark,record,open,close,journal,depart(){current=-1;}};
 }

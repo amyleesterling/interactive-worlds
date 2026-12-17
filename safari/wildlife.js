@@ -1,7 +1,7 @@
 import {encounterDetail} from './detail.js';
 import * as T from '../vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {animalFile} from './roster.js';
+import {animalFile,localModels} from './roster.js';
 import {species} from './species.js';
 import {rigAnimal} from './motion.js';
 import {ground} from './ground.js';
@@ -14,12 +14,13 @@ function load(id) {
   if(!library.has(id)){
     const task=(async()=>{
       const file=animalFile(id);
-      for(const prefix of [main,backup]){
+      const paths=localModels.has(id)?[new URL('./',import.meta.url).href]:[main,backup];
+      for(const prefix of paths){
         try {
           const r=await fetch(prefix+file,{signal:AbortSignal.timeout(18000)});
           if(!r.ok)throw Error(r.status);
           return (await loader.parseAsync(await r.arrayBuffer(),'')).scene;
-        } catch (e) { if(prefix===backup){library.delete(id);throw e;} }
+        } catch (e) { if(prefix===paths.at(-1)){library.delete(id);throw e;} }
       }
     })();
     library.set(id,task);
@@ -35,11 +36,11 @@ ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
 const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(occlusion),transparent:true,depthWrite:false});
 const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 
-export async function animal(id,ratio=1) {
+export async function animal(id,ratio=1,high=true) {
   const source=await load(id), copy=source.clone(true);
   users.set(id,1+(users.get(id)||0));
   const parent=new T.Group(), display=new T.Group();
-  const rig=rigAnimal(copy,id,id==='cheetah' && ratio<.6);
+  const rig=rigAnimal(copy,id,id==='cheetah' && ratio<.6,high);
   const bounds=new T.Box3().setFromObject(copy,true);
   const size=bounds.getSize(new T.Vector3());
   const center=bounds.getCenter(new T.Vector3());
@@ -69,8 +70,10 @@ export async function animal(id,ratio=1) {
       parent.rotation.set(0,heading,0);
       parent.position.set(x,ground(x,z),z);
       pool.position.y=.017;
+      pool.position.z=0;
     },
     dispose(){
+      this.companion?.dispose();
       detail(false);
       parent.removeFromParent();
       const skeletons=new Set();
@@ -97,6 +100,16 @@ export async function animal(id,ratio=1) {
   };
 }
 
+export async function featured(id){
+  const lead=await animal(id);
+  if(id==='lion'){
+    // A second independently posed animal joins the yawn. They share
+    // geometry sources, but neither the skeleton nor the narration clock.
+    lead.companion=await animal(id,.85);
+  }
+  return lead;
+}
+
 // Keep the road clear all the way around the loop.
 const cast=[
  ['giraffe',-9,-20,1.1,1],['giraffe',-13,-22,.65,.75],
@@ -110,7 +123,6 @@ const cast=[
  // on both sides of the water and gaps between the western rock outcrops.
  ['african-elephant',53,-26,1.44,1],['african-elephant',54,-30,1.21,.64],
  ['giraffe',73,-14,1.2,1],['thomsons-gazelle',54,-12,1.96,1],
- ['zebra',-12,-37,.36,1],['zebra',-16,-35,.65,.86],
  ['common-ostrich',-22,27,1.6,1],['common-ostrich',-19,32,-1.27,.94],
  ['lion',-33,-3,1.84,1],['lion',-30,-5,1.14,.83],
  ['common-warthog',19,43,-.87,1],['common-warthog',16,46,-.97,.78],
@@ -118,29 +130,70 @@ const cast=[
  ['giraffe',32,-49,-1.32,1],['thomsons-gazelle',-28,8,-.7,.92],
 ];
 const herd=new Set(cast.map(row=>row[0]));
+// Two open grazing circuits clear of trees, the pool and the road. Herd
+// members share the turn rate to keep spacing, stride by travelled distance
+// and give way to a Jeep parked across their path.
+export const circuits=[
+  {id:'zebra',x:-19,z:-29,r:7,count:4,speed:.109},
+  {id:'thomsons-gazelle',x:40,z:-33,r:7.5,count:5,speed:.139}
+];
+export function herdPoint(track,angle,n){
+  const a=angle-n*(track.id==='zebra'?.52:.4),r=track.r+(n%2?-.76:.76);
+  return {x:track.x+r*Math.sin(a),z:track.z+r*Math.cos(a),yaw:Math.PI*.5+a,r};
+}
 export function populate(group) {
   const others=[];
+  const paths=circuits.map(track=>({...track,angle:0,members:[]}));
+  for(const path of paths)(async()=>{
+    try{
+      for(let i=0;i<path.count;i++){
+        const model=await animal(path.id,[1,.78,.92,.84,.96][i],false);
+        const p=herdPoint(path,path.angle,i);
+        model.stand(p.x,p.z,p.yaw);
+        model.herd=path;
+        group.add(model.parent);
+        others.push(model);path.members.push(model);
+      }
+    }catch{/* Keep any herd members already loaded. */}
+  })();
   (async()=>{
     for(const [id,x,z,yaw,scale] of cast){
       try {
-        const model=await animal(id,scale);
+        const model=await animal(id,scale,false);
         model.stand(x,z,yaw);
         group.add(model.parent);
         others.push(model);
       } catch { /* A missing background animal cannot block a visit. */ }
     }
   })();
-  return {others,update(t,pose){
+  return {others,update(t,pose,dt=0,day='sunrise'){
+    for(const path of paths){
+      const quick=path.id==='thomsons-gazelle';
+      const rest=day==='midday'?.27:day==='sunset'?1.1:1;
+      const near=path.members.some(m=>Math.hypot(m.parent.position.x-pose.x,m.parent.position.z-pose.z)<5);
+      const burst=quick&&day!=='midday'?T.MathUtils.smoothstep(Math.sin(t*.46),.46,.96):0;
+      const rate=near?0:path.speed*rest*(1+burst*.98);
+      path.angle+=dt*rate;
+      path.members.forEach((a,i)=>{
+        const p=herdPoint(path,path.angle,i);
+        a.stand(p.x,p.z,p.yaw);
+        a.running=near?0:burst;
+        const stride=a.height*a.rig.stride;
+        a.pace=Math.min(1,rate*p.r*a.rig.period/stride);
+        a.stepTime=path.angle*p.r*a.rig.period/stride+i*.39;
+      });
+    }
     for(let i=0;i<others.length;i++){
       const a=others[i],p=a.parent.position;
       const distance=Math.hypot(p.x-(pose?.x||0),p.z-(pose?.z||0));
       a.parent.visible=distance<69;
       if(!a.parent.visible)continue;
       // Far animals use a lower pose update rate. Their movement is sub-pixel.
-      const clock=t*(.8+i*.032)+i*6.88;
-      if(distance>22 && Math.floor(clock*8)===a.tick)continue;
+      const clock=t*(.85+i%6*.062)+i*6.88;
+      if(distance>22 && Math.floor(clock*8)===a.tick&&a.day===day)continue;
       a.tick=Math.floor(clock*8);
-      a.rig.update(clock,0);
+      a.day=day;
+      a.rig.update(clock,a.pace||0,-1,day,a.stepTime);
     }
   }};
 }
