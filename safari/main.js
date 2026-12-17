@@ -102,14 +102,17 @@ function updateFov(){
   camera.fov=fov/(focused?1:zoom);
   camera.updateProjectionMatrix();
 }
-// Keep the route and animal positions fixed. Ease the desktop lens closer
-// at a stop, leaving space for a full crossing and both lions. Projection
-// in the headset always belongs to the XR session.
+// A longer lens on a wide display reduces perspective distortion in the
+// magnified view. The headset keeps the projection from its XR session.
+function closeupLens(vr){
+  return vr||camera.aspect<1?1:1.71;
+}
+// Keep the route and animal positions fixed while framing each stop.
 function frameStop(delta,vr){
-  let target=1;
+  let target=focused?closeupLens(vr):1;
   if(current&&exploring&&!manual&&!focused&&!road.driving&&!galleryPreview&&!vr){
     const available=T.MathUtils.smoothstep(camera.aspect,1.02,1.55);
-    const gain=current.companion?.45:current.id==='common-warthog'?.81:
+    const gain=current.companion ? .45 : current.id==='common-warthog' ? .81 :
       clamp(1.38-current.height*.83,0,.78);
     target+=gain*available;
   }
@@ -118,6 +121,16 @@ function frameStop(delta,vr){
     camera.zoom=Math.abs(z-target)<.001?target:z;
     camera.updateProjectionMatrix();
   }
+  // In a short landscape viewport, the field note occupies the left
+  // column. Offset the jeep view without rotating the animal or the cab.
+  const split=!vr&&!focused&&exploring&&auto&&!manual&&!road.driving&&camera.aspect>=1&&innerHeight<=540;
+  const shift=split ? -.195*innerWidth : 0;
+  const last=camera.view?.enabled?camera.view.offsetX:0;
+  const next=vr||frozen||focused||!exploring?shift:T.MathUtils.damp(last,shift,6,delta);
+  const offset=Math.abs(next-shift)<.5?shift:next;
+  if(offset&&(last!==offset||camera.view?.fullWidth!==innerWidth||camera.view?.fullHeight!==innerHeight)){
+    camera.setViewOffset(innerWidth,innerHeight,offset,0,innerWidth,innerHeight);
+  }else if(!offset&&last)camera.clearViewOffset();
 }
 resize();
 addEventListener('resize',resize);
@@ -237,14 +250,14 @@ function change(delta){
   if(delta===1 && manual){autoDrive();return;}
   select(requested+delta);
 }
-function arrived(model){
+function arrived(model,portraitLink=false){
   current?.detail(false);
   pending=null;
   current=model;
   if(!galleryPreview)model.detail(true).catch(error=>console.warn('Using base model',error));
   position=roster.indexOf(model.id);
   if(!loading)requested=position;
-  focused=model.height<.48;
+  focused=portraitLink||model.height<.48;
   manual=false;
   if(exploring&&!galleryPreview)notebook.mark(position);
   autoPhoto=exploring&&!galleryPreview;snap=false;
@@ -253,17 +266,18 @@ function arrived(model){
   if(exploring)speak(!welcomePlayed&&position===0);
   if(!group)group=populate(park.landscape);
 }
-async function select(n,landing=false){
+async function select(n,landing=false,linked=false){
   const i=(n%roster.length+roster.length)%roster.length;
   const fromHome=!exploring;
-  if(!landing)exploring=true;
+  const portraitLink=linked&&!galleryPreview&&new URLSearchParams(location.search).get('view')==='closeup';
+  if(!landing||linked)exploring=true;
   notebook.close();
-  if(!landing)setPause(false);
+  if(!landing||linked)setPause(false);
   if(manual){road.brake();releaseInputs();lockThrottle=true;}
   if(!manual&&!loading&&i===position&&current&&!road.driving){
-    focused=current.height<.48;
+    focused=portraitLink||current.height<.48;
     manual=false;
-    if(!landing&&!galleryPreview){
+    if((!landing||linked)&&!galleryPreview){
       notebook.mark(i);autoPhoto=true;
       if(fromHome||cue<0)speak();
     }
@@ -291,7 +305,7 @@ async function select(n,landing=false){
     if(!current||landing){
       if(landing){cue=-1;sound.stop();}
       road.start(current,model,{...fit(renderer.xr.isPresenting),instant:true});
-      arrived(model);
+      arrived(model,portraitLink);
     }else{
       sound.stop();cue=-1;autoPhoto=false;snap=false;
       if(road.driving)road.retarget(model);
@@ -307,7 +321,7 @@ async function select(n,landing=false){
     loading=false;
     status.textContent='Could not load '+species[id].name+'. Choose another animal or tap to retry.';
     status.style.pointerEvents='auto';
-    status.onclick=()=>select(i);
+    status.onclick=()=>select(i,landing,linked);
   }
 }
 
@@ -446,7 +460,13 @@ addEventListener('keydown',e=>{
 });
 const initial=roster.indexOf(location.hash.slice(1));
 const freeStart=new URLSearchParams(location.search).get('drive')==='free' && initial<0;
-select(Math.max(0,initial),initial<0).then(()=>{if(freeStart)takeWheel();});
+select(Math.max(0,initial),initial<0,initial>=0).then(()=>{if(freeStart)takeWheel();});
+// Following two links in the same tab can change only the fragment.
+// Honour both direct visits and history navigation without reloading the park.
+addEventListener('hashchange',()=>{
+  const index=roster.indexOf(location.hash.slice(1));
+  if(index>=0&&!galleryPreview)select(index,true,true);
+});
 
 function dashboard(){
   const speed=Math.round(Math.abs(stats.speed||0)*3.6);
@@ -471,15 +491,31 @@ function encounter(dt,vr,axes){
     const span=Math.max(extent.z,extent.x,height);
     const room=vr?1.45:2*2.25*Math.tan(camera.fov*Math.PI/360);
     const narrow=!vr && camera.aspect<1;
+    const landscapePhone=!vr&&!narrow&&innerHeight<=540;
     const elephant=current.id==='african-elephant';
     const wideSubject=['lion','cape-porcupine','common-warthog'].includes(current.id);
-    const width=narrow&&wideSubject?.838:elephant&&narrow?.628:.75;
-    const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*width/span)*zoom;
+    const winged=current.id==='african-monarch'||current.id==='mopane-emperor-moth';
+    const insect=winged||['lamarcks-dung-beetle','desert-locust','mound-building-termite'].includes(current.id);
+    // Leave space for the branch and for the sweep of the largest wings.
+    // The long axis of a beetle or termite can exceed four standing heights.
+    const width=elephant ? .628 : narrow&&wideSubject ? .838 :
+      insect||current.id==='red-billed-oxpecker' ? .681 : .75;
+    const ceiling=narrow ? .38 : current.id==='vervet-monkey' ? .483 :
+      current.id==='african-buffalo' ? .506 : current.id==='aardvark' ? .528 : .554;
+    const aspect=Math.min(2.02,camera.aspect);
+    const spanLimit=insect&&!narrow?(winged?1.02:1.1):Infinity;
+    const heightLimit=landscapePhone?Math.min(.466,ceiling):ceiling;
+    const lengthLimit=landscapePhone?Math.min(camera.aspect*.403,1.02):Math.min(aspect*width,spanLimit);
+    const factor=vr?room/span:room*Math.min(heightLimit/height,lengthLimit/span)*zoom;
     parent.scale.setScalar(current.id==='cape-porcupine'&&!narrow?factor*.82:factor);
     display.position.y=-height*.5;
     // The lifted trunk and leaves extend well past the standing silhouette.
-    display.position.z=pool.position.z=elephant?-height*(narrow?.316:.17):0;
-    parent.position.set(0,eye+(vr?.05:room*(narrow?.109:.085)),-2.25);
+    display.position.z=pool.position.z=elephant?-height*(narrow?.316:.218):0;
+    // On landscape phones, keep the hooves clear of Photo and Replay by
+    // placing the subject beside its field note. Zoom recentres the view.
+    const side=landscapePhone ? .203*room*camera.aspect*(1-T.MathUtils.smoothstep(zoom,1,1.85)) : 0;
+    const up=vr ? .05 : room*(narrow ? .109 : landscapePhone ? .022 : .068);
+    parent.position.set(side,eye+up,-2.25*closeupLens(vr));
     parent.rotation.set(roll,spin,0,'XYZ');
     if(current.id==='common-warthog'){
       const move=warthogRun(cue,1.54,height,rig.stride,rig.period);
@@ -553,7 +589,9 @@ renderer.setAnimationLoop((now,frame)=>{
   if(current&&!guide.open&&!manual&&!road.driving&&!galleryPreview&&(snap||autoPhoto&&journal.ready&&park.ready)){
     const id=current.id,manualShot=snap;
     if(!journal.needsPhoto(id))autoPhoto=false;
-    if(manualShot||autoPhoto&&cue>=(windows[id]?.[1]??2)){
+    // The lift comes after the elephant has made contact with the twig.
+    const photoTime=id==='african-elephant'?6.38:(windows[id]?.[1]??2);
+    if(manualShot||autoPhoto&&cue>=photoTime){
       try{
         const still=photograph(renderer,scene,seat,camera,current,manualShot);
         if(still)journal.save(id,still,day,manualShot,notice);

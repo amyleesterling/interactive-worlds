@@ -78,10 +78,13 @@ export function bindCoat(skin,hair,name){
 // combed by position, with a slight wave and a mix of warm and dark tips.
 export function guardHairs(skin,id,xyz,H,high){
   const lion=id==='lion',rand=randomStream(lion?26982:36522);
+  const whiskerRand=randomStream(78231);
   const hair=new Hair(),{position:p,normal:n}=skin.geometry.attributes;
   const {abs,sin,cos,pow,PI}=Math;
   const {smoothstep:ss}=T.MathUtils;
   const light=new T.Color(),tint=new T.Color();
+  const beard=[0x957963,0xd7bb93,0xa79073,0xe4cfaf,0xad825d].map(c=>new T.Color(c));
+  const whisker=new T.Color(0xc1a785);
   const palette=(lion?[0x362820,0x543d28,0x6e5033,0x87633d,0x9c7247,0xb4875a,0xc99d70]:
     [0x211d1b,0x362921,0x42352a,0x5f4b38,0x897354,0xb89a78,0xd6ba8f]).map(hex=>new T.Color(hex));
   // Vary clumps over the face. Do not cover the mouth, eyes or inner ear.
@@ -95,6 +98,42 @@ export function guardHairs(skin,id,xyz,H,high){
       const brow=.608-.12*(.96-y);
       const front=z>brow&&y>.635&&y<.91&&abs(side)<.146;
       const whiskers=z>.642&&y>.587&&abs(x-.11)<.1;
+      const muzzle=x-.124-.31*(z-.751);
+      const sign=Math.sign(muzzle);
+      const r=whiskerRand;
+      if(high&&z>.733&&y>.683&&y<.714&&abs(muzzle)>.023&&abs(muzzle)<.067&&r()<.19){
+        // Root each whisker in a pad and curve the outer half back past the
+        // cheek. The whole filament inherits the pad's head weights.
+        const length=(.054+r()*.05)*H;
+        const first=hair.roots.length;
+        const angle=.035+r()*.39,slope=.25-r()*.72;
+        for(let k=0;k<=6;k++){
+          const t=k/6,dx=length*sign*t,dy=length*(slope*t-.18*t*t);
+          const dz=length*(t*(angle-.14*sign)-.5*t*t);
+          for(const edge of [-1,1])hair.vertex(p.getX(i)+dx,p.getY(i)+dy+edge*H*.00046*(1-t*.885),
+            p.getZ(i)+dz,whisker,.51+.53*t,i);
+          if(k){
+            const v=first+2*k;
+            hair.faces.push(v-2,v,v-1,v,v+1,v-1);
+          }
+        }
+      }
+      if(z>.689&&z<.779&&y>.598&&y<.656&&abs(muzzle)<.071&&n.getY(i)<.21){
+        for(let k=0;k<(high?12:4);k++){
+          const f=H*(.006+.009*r());
+          hair.strand(p.getX(i)+H*(r()-.5)*.008,p.getY(i)+H*(r()-.5)*.005,p.getZ(i)+H*(r()-.5)*.008,
+            f*(sign*.28+.46*n.getX(i)),f*(-.66-.31*r()),f*(.9*n.getZ(i)-.36),
+            H*.00074,beard[Math.floor(r()*beard.length)],.63+r()*.5,r()*PI,i);
+        }
+      }
+      if(high&&z>.49&&z<.692&&y>.45&&y<.765&&abs(muzzle)>.072&&abs(muzzle)<.162){
+        for(let k=0;k<4;k++){
+          const f=H*(.011+.035*r());
+          hair.strand(p.getX(i)+H*(r()-.5)*.012,p.getY(i)+H*(r()-.5)*.009,p.getZ(i)+H*(r()-.5)*.014,
+            f*(sign*.31+.54*n.getX(i)),f*(-.39-.53*r()),f*(.58*n.getZ(i)-.62),
+            H*.00096,palette[2+Math.floor(5*r())],.59+.66*r(),r()*PI,i);
+        }
+      }
       if(front||whiskers||z>.595&&y>.92&&abs(side)<.128)continue;
       if(y<.46&&z<.371&&abs(x)>.106)continue;
       if(Math.hypot((x-.216)*.85,y-.887,z-.527)<.071)continue;

@@ -239,14 +239,25 @@ export function rigAnimal(root,id,cub=false,high=true){
   const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
   if(id==='cheetah')fitCheetah(geo,xyz,H,origin,cub,limb);
   const skin=new T.SkinnedMesh(geo,original.material);
-  if(cub){
+  if(cub||['lion','common-warthog','african-elephant'].includes(id)){
     skin.material=skin.material.clone();
     skin.material.vertexColors=true;
+    if(skin.material.map)skin.material.map.anisotropy=8;
+    skin.material.roughness=.89;
+    skin.material.metalness=0;
+    skin.material.side=T.DoubleSide;
+    skin.userData={...original.userData,privateMaterial:true};
+    if(!cub){
+      // Ambient occlusion at the sole falls away before the first joint.
+      const rgb=new Float32Array(xyz.length*3);
+      xyz.forEach(([,y],i)=>rgb.fill(.34+.66*smoothstep(y,0,.061),i*3,i*3+3));
+      geo.setAttribute('color',new T.BufferAttribute(rgb,3));
+    }
   }
   skin.name=original.name;
   skin.castShadow=original.castShadow;
   skin.receiveShadow=original.receiveShadow;
-  skin.userData=original.userData;
+  if(!skin.userData.privateMaterial)skin.userData=original.userData;
   skin.boundingBox=bounds.clone();
   geo.computeBoundingSphere();
   skin.boundingSphere=geo.boundingSphere.clone();

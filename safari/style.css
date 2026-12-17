@@ -33,7 +33,7 @@ p{margin:0}
 #intro p{font-size:clamp(17px,1.5vw,23px);margin-bottom:26px}
 #visit{display:flex;gap:20px;align-items:end;justify-content:space-between}
 .entry{max-width:520px}
-h2{font-size:clamp(34px,3.7vw,64px);margin:12px 0;letter-spacing:-.042em}
+h2{font-size:clamp(34px,3.7vw,64px);margin:12px 0;letter-spacing:-.042em;text-wrap:balance}
 #fact{font-size:clamp(16px,1.25vw,20px);line-height:1.42;text-wrap:pretty;text-shadow:0 2px 4px #07161670}
 #credit{display:inline-block;color:#e9f8ec;font:italic 16px Georgia,serif;margin-top:12px}
 #hint,#status{position:fixed;bottom:max(7vh,env(safe-area-inset-bottom));right:5%;font-size:14px;text-shadow:0 2px 6px #0009;pointer-events:none}

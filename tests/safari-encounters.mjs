@@ -4,7 +4,8 @@ import {Bone,Color,FogExp2,Group,HemisphereLight,DirectionalLight,Vector3} from 
 import {roster,animalFile,localModels} from '../safari/roster.js';
 import {emphasis,windows,sprint,rattle,hornbill,liftTrunk} from '../safari/encounters.js';
 import {trunkChain,trunkPose} from '../safari/trunk.js';
-import {warthogRun} from '../safari/drive.js';
+import {createDrive,warthogRun} from '../safari/drive.js';
+import {fieldJournal} from '../safari/journal.js';
 import {breaks,booms,withSound} from '../safari/sound-cues.js';
 import {times,daylight} from '../safari/daylight.js';
 import {readFile} from 'node:fs/promises';
@@ -74,6 +75,30 @@ test('the warthog crosses once with continuous travel and plants its feet at eac
   }
 });
 
+test('the warthog waits at the roadside until the note starts',()=>{
+  const road=createDrive(new Group());
+  let amount=0;
+  const model={
+    id:'common-warthog',height:.82,extent:new Vector3(.43,.82,1.31),
+    parent:new Group(),display:new Group(),pool:new Group(),
+    rig:{stride:.62,period:.93,update(t,weight){amount=weight;}},
+    stand(x,z,yaw){this.parent.position.set(x,0,z);this.parent.rotation.y=yaw;}
+  };
+  road.start(null,model,{instant:true});
+  const step=s=>road.update(.05,5,model,{cue:s});
+  step(-1);
+  const start=model.parent.position.clone();
+  for(let i=0;i<180;i++){
+    step(-1);
+    assert.equal(amount,0);
+    assert.ok(start.distanceTo(model.parent.position)<1e-6);
+  }
+  step(5.2);
+  assert.ok(amount>.92&&start.distanceTo(model.parent.position)>1);
+  step(0);
+  assert.ok(start.distanceTo(model.parent.position)<1e-6);
+});
+
 test('the trunk curls into a smooth arc and returns to its original reach',()=>{
   const head=new Group();
   const bones=trunkChain(head,(name,parent,z,y)=>{
@@ -100,8 +125,8 @@ test('the trunk curls into a smooth arc and returns to its original reach',()=>{
   }
 });
 
-test('updated models have local geometry, a valid glTF header and thousands of source faces',async()=>{
-  assert.equal(localModels.size,3);
+test('the rebuilt skins form closed surfaces across UV seams',async()=>{
+  assert.deepEqual(localModels,new Set(['african-elephant','common-warthog','cape-porcupine','lion']));
   for(const id of localModels){
     const glb=await readFile(new URL('../safari/'+animalFile(id),import.meta.url));
     assert.equal(glb.toString('ascii',0,4),'glTF');
@@ -110,7 +135,59 @@ test('updated models have local geometry, a valid glTF header and thousands of s
     const primitive=json.meshes[0].primitives[0];
     assert.ok(json.accessors[primitive.indices].count>=3*30000,id);
     assert.ok('NORMAL' in primitive.attributes);
+    // All three GLBs store contiguous uncompressed positions and indices.
+    // Weld coincident UV splits. Each edge needs two opposing windings.
+    const start=28+glb.readUInt32LE(12);
+    function accessor(i){
+      const a=json.accessors[i],view=json.bufferViews[a.bufferView];
+      return {...a,offset:start+(view.byteOffset||0)+(a.byteOffset||0)};
+    }
+    const p=accessor(primitive.attributes.POSITION),f=accessor(primitive.indices);
+    assert.equal(p.componentType,5126);
+    const positions=new Map(),weld=[];
+    for(let i=0;i<p.count;i++){
+      const key=[0,4,8].map(k=>glb.readFloatLE(p.offset+12*i+k)).join(',');
+      if(!positions.has(key))positions.set(key,positions.size);
+      weld.push(positions.get(key));
+    }
+    const at=i=>weld[f.componentType===5123?
+      glb.readUInt16LE(f.offset+2*i):glb.readUInt32LE(f.offset+4*i)];
+    const edges=new Set();
+    for(let i=0;i<f.count;i+=3)for(let k=0;k<3;k++){
+      const a=at(i+k),b=at(i+(k+1)%3);
+      assert.ok(a!==undefined&&b!==undefined&&a!==b,id);
+      const edge=a*p.count+b;
+      assert.ok(!edges.has(edge),id+' repeated directed edge');
+      edges.add(edge);
+    }
+    for(const edge of edges)assert.ok(edges.has((edge%p.count)*p.count+Math.floor(edge/p.count)),id+' open seam');
   }
+});
+
+test('a manual shutter press supersedes an automatic photo even if it encodes first',t=>{
+  const elements=new Map();
+  const previous=globalThis.document,image=globalThis.Image;
+  globalThis.document={getElementById(id){
+    if(!elements.has(id))elements.set(id,{});
+    return elements.get(id);
+  }};
+  globalThis.Image=class {};
+  t.after(()=>{
+    if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+    if(image===undefined)delete globalThis.Image;else globalThis.Image=image;
+  });
+  const journal=fieldJournal(),encode=[],messages=[];
+  const canvas={toBlob:cb=>encode.push(cb)};
+  journal.mark('zebra','sunrise');
+  journal.save('zebra',canvas,'sunrise',false,()=>{});
+  journal.save('zebra',canvas,'sunset',true,msg=>messages.push(msg));
+  assert.equal(encode.length,2);
+  encode[1](new Blob(['manual'],{type:'image/jpeg'}));
+  encode[0](new Blob(['auto'],{type:'image/jpeg'}));
+  const photo=journal.photos.get('zebra');
+  assert.equal(photo.day,'sunset');
+  assert.equal(messages.length,1);
+  URL.revokeObjectURL(photo.url);
 });
 
 test('changing the hour blends the same daylight weights across scene, sky and terrain',()=>{

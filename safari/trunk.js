@@ -88,7 +88,7 @@ function twig(skin){
     g.setAttribute('color',new T.BufferAttribute(v,3));parts.push(g);
   }
   const branch=new T.CatmullRomCurve3([
-    [-.17,-.085,.074],[-.118,-.059,.037],[-.06,-.027,.014],[0,0,0],[.067,.013,.016],[.15,.023,.037]
+    [-.17,-.072,.074],[-.118,-.057,.037],[-.06,-.027,.014],[0,0,0],[.067,.013,.016],[.15,.023,.037]
   ].map(row=>new T.Vector3(...row)));
   part(new T.TubeGeometry(branch,17,.0048,7,false),0x70502b);
   // Petioles meet the main branch. Each leaf folds down both sides of its

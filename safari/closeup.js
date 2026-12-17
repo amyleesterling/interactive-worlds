@@ -30,7 +30,7 @@ function pawsFor(model){
       center.set(0,0,0);
       for(const index of ids)center.add(skin.getVertexPosition(index,point));
       center.divideScalar(ids.length).applyMatrix4(matrix);
-      const size=model.id==='african-elephant'?.091:model.id==='cape-porcupine'?.116:.067;
+      const size=model.id==='african-elephant'?.104:model.id==='cape-porcupine'?.12:.074;
       const opacity=1-T.MathUtils.smoothstep(center.y/scale,.017,.109);
       spots[n].set(center.x,center.z,size*scale,opacity);
     }
@@ -102,7 +102,9 @@ export function closeup(scene,park){
         for(int i=0;i<4;i++){
           vec4 foot=footprints[i];
           vec2 r=(p-foot.xy)/foot.z;
-          contact*=1.-.77*foot.w*exp(-1.48*dot(r,r));
+          float distance2=dot(r,r);
+          float weight=foot.w*(.62*exp(-1.8*distance2)+.36*exp(-.32*distance2));
+          contact*=1.-weight;
         }
         gl_FragColor=vec4((grains*.71+vec3(.046,.034,.019))*shade*contact,a);
         #include <colorspace_fragment>
@@ -128,7 +130,9 @@ export function closeup(scene,park){
     const spin=parent.rotation.y;
     offset.value.set(Math.sin(spin),Math.cos(spin)).multiplyScalar((model.groundOffset||0)*parent.scale.y);
     soilPatch.position.copy(parent.position);
-    soilPatch.position.y-=height*parent.scale.y*.5;
+    const lift=height*parent.scale.y*.5;
+    soilPatch.position.y-=Math.cos(roll)*lift;
+    soilPatch.position.z-=Math.sin(roll)*lift;
     soilPatch.rotation.x=roll;
     if(alpha>0)print?.(soilPatch,footprints.value);
     shadow.position.copy(soilPatch.position);shadow.rotation.x=roll;

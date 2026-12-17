@@ -7,8 +7,8 @@ const {smoothstep}=T.MathUtils;
 // surfaces have quite different angles.
 const orbits={
   lion:{
-    center:[[.0546,.821,.7394,-.014],[.156,.821,.696,.961]],
-    span:[.0164,.0092,.0058],iris:0xa4723c,skin:0xb08253,period:6.8
+    center:[[.0567,.820,.7487,-.096],[.1599,.8192,.6988,.961]],
+    span:[.0178,.0096,.0047],iris:0xa4723c,skin:0xb08253,period:6.8
   },
   'common-warthog':{
     center:[[-.107,.698,.579,-.81],[.106,.698,.579,.81]],
@@ -88,6 +88,6 @@ export function eyes(id,head,H,offset){
   head.add(eyes);
   return (t,squint=0)=>{
     const blink=1-smoothstep(abs((t+.43*sin(.72*t))%orbit.period-1.6),.017,.152);
-    eyes.morphTargetInfluences[0]=Math.max(blink,.89*squint);
+    eyes.morphTargetInfluences[0]=Math.max(blink,smoothstep(squint,.16,.89));
   };
 }

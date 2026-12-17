@@ -58,6 +58,9 @@
  .note-head .tag{letter-spacing:.08em}
 }
 @media (orientation:landscape) and (max-height:540px){
+ #visit .entry{max-width:46%}
+ #visit .note-head .tag::before{display:none}
+ #visit .tools{margin-left:auto}
  #times{margin-bottom:9px;padding:2px}
  #times button{height:35px;padding:0 10px}
  #intro p{margin-bottom:10px}

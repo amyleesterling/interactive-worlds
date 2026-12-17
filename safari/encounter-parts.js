@@ -7,7 +7,13 @@ const {smoothstep,lerp}=T.MathUtils;
 // paired edges share the rest position, UVs and normals but hinge apart.
 export function splitLips(geo,xyz){
   const edge=new Map(),bottom=new Set(),extra=[],triangles=[],edges=[];
-  const height=([x,y,z])=>y-.663-.09*(z-.71);
+  // The muzzle turns to the left. Its dark lip follows the two whisker
+  // pads and rises under the nose. Use that arc for both sides of the cut.
+  const height=([x,y,z])=>{
+    const d=Math.abs(x-.124-.31*(z-.751));
+    const arch=Math.max(0,1-d/.052)*smoothstep(z,.708,.762);
+    return y-.663-.088*(z-.71)-.026*arch;
+  };
   const weights=xyz.map(height);
   const intersection=(a,b,lower)=>{
     const key=Math.min(a,b)+'/'+Math.max(a,b)+'/'+lower;
@@ -74,15 +80,18 @@ function lionThroat(upper,lip,xyz){
   // Folding the rim inwards leaves a continuous palate even mid-yawn.
   const verts=[],colors=[],indices=[];
   const path=[
-    [0,1,0x1b100d],[0,.94,0x32221f],[0,.79,0x3b1514],[0,.34,0x1c070c],
-    [.5,.26,0x10060a],[1,.34,0x2b1013],[1,.76,0x532020],[1,.94,0x321918],[1,1,0x1f1412]
+    [0,1,0x1b100d],[0,.966,0x2f211f],[0,.92,0x4e2622],[0,.82,0x381916],
+    [0,.56,0x270e0f],[.14,.33,0x1c070c],[.5,.26,0x10060a],[.85,.34,0x2b1013],
+    [1,.62,0x482025],[1,.83,0x673332],[1,.93,0x372120],[1,1,0x171011]
   ];
   for(const pair of lip.edges){
     for(const i of pair){
       const [x,y,z]=xyz[i];
       for(const [down,width,color] of path){
         const d=down*lip(i);
-        const px=.004+(x-.108)*width,py=(y-.664)*width,pz=(z-.679)*width;
+        const px=.004+(x-.108)*width,pz=(z-.679)*width;
+        const fold=down<.5?-1:1;
+        const py=(y-.664)*Math.pow(width,2.3)+fold*.0055*Math.sin(width*PI)*smoothstep(z,.684,.749);
         verts.push([px,py,pz,d]);
         new T.Color(color).toArray(colors,colors.length);
       }
@@ -112,23 +121,38 @@ function lionThroat(upper,lip,xyz){
 
 function row(parent,lower){
   const teeth=[],sign=lower?1:-1;
+  const shade=new T.Color();
+  function enamel(g,tooth){
+    const p=g.attributes.position,rgb=[];
+    for(let i=0;i<p.count;i++){
+      const u=tooth?Math.max(0,(sign*p.getY(i)+.003)/(lower?.02:.032)):.35;
+      shade.set(0xe1c79d).multiplyScalar((.28+.61*smoothstep(u,0,.76))*(1+.08*sin(i*14)));
+      shade.toArray(rgb,3*i);
+    }
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));teeth.push(g);
+  }
   for(const s of [-1,1]){
     // Curved canines are broader at the root. The incisors sit on a
     // shallow arc set closer to the lip.
-    const tooth=new T.CylinderGeometry(.001,.0078,1,12,7);
+    const tooth=new T.CylinderGeometry(1,1,1,18,14);
     const p=tooth.attributes.position;
     for(let i=0;i<p.count;i++){
       const t=p.getY(i)+.5;
-      p.setXYZ(i,s*(.029-.003*t)+p.getX(i),sign*(t*(lower?.018:.033)-.003),
-        .07-.006*t*t+.003*t+p.getZ(i));
+      const radius=(lower?.0069:.0088)*Math.pow(Math.max(0,1-t*t),.7)+.00036;
+      p.setXYZ(i,s*(.0294-.002*t*t)+p.getX(i)*radius+.004,
+        sign*(t*(lower?.019:.033)-.003)+.0015*s,
+        .072-.011*t*t+.007*t+p.getZ(i)*radius*1.18-s*.005);
     }
-    tooth.computeVertexNormals();teeth.push(tooth);
+    tooth.computeVertexNormals();enamel(tooth,true);
     for(let n=0;n<3;n++){
-      const x=s*(.0035+.0065*n),z=.0804-.002*n;
-      teeth.push(new T.SphereGeometry(1,10,7).scale(.0031,.0031+.0004*n,.003).translate(x,0,z-.005));
+      const x=s*(.0034+.0068*n)+.007,z=.084-.002*n-.0027*s;
+      enamel(new T.SphereGeometry(1,12,8).scale(.0033,.0042+.00061*n,.0036)
+        .translate(x,.0045-.0016*n,z-.007),false);
     }
   }
-  return solid(parent,mergeGeometries(teeth),0xdbbf94,.006,.002,0);
+  const mesh=solid(parent,mergeGeometries(teeth),0xffffff,.006,.008,0);
+  mesh.material.vertexColors=true;mesh.material.roughness=.43;
+  return mesh;
 }
 
 export function lionMouth(head,jaw,H,lip,xyz){
@@ -138,22 +162,25 @@ export function lionMouth(head,jaw,H,lip,xyz){
   upper.position.copy(jaw.position);
   const open=lionThroat(upper,lip,xyz);
   const top=row(upper,false),bottom=row(lower,true);
-  const tongue=ellipse(lower,0x9e5653,.005,.004,.051,.025,.008,.034);
+  const tongue=ellipse(lower,0x884643,.009,.011,.049,.026,.008,.031);
   const p=tongue.geometry.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    p.setY(i,y-.27*Math.exp(-x*x*72)+.18*z*z);
+    p.setY(i,y-.35*Math.exp(-x*x*72)+.11*z*z-.06*sin(3*x));
+    p.setX(i,x+.18*z);
   }
   tongue.geometry.computeVertexNormals();
+  tongue.material.roughness=.51;
   return amount=>{
     upper.visible=lower.visible=amount>.002;
-    jaw.rotation.x=amount*.768;
+    jaw.rotation.x=amount*.784;
     if(!upper.visible)return;
     open(jaw.rotation.x);
-    top.scale.y=bottom.scale.y=smoothstep(amount,.05,.61);
+    top.scale.y=bottom.scale.y=smoothstep(amount,.09,.64);
+    top.position.y=bottom.position.y=.003+.005*smoothstep(amount,.005,.24);
     tongue.visible=amount>.15;
     tongue.scale.y=.009*smoothstep(amount,.15,.52);
-    tongue.position.z=.046+.004*amount;
+    tongue.position.z=.041+.004*amount;
     tongue.rotation.x=-.098*amount;
   };
 }

@@ -11,7 +11,7 @@ const lede=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'
 // IndexedDB. Both can fall back to a session in a restricted frame.
 export function fieldJournal(){
   const seen=new Set(),records=new Map(),photos=new Map();
-  const pending=new Set(),album=$('album');
+  const pending=new Map(),album=$('album');
   let db=null,storage=true,selected=null,photoReady=false,lastWrite=0;
   let changed=()=>{};
   function state(temporary=false){
@@ -72,12 +72,15 @@ export function fieldJournal(){
     persist();changed(id);
   }
   function save(id,canvas,day,manual,notify){
-    if(!seen.has(id)||pending.has(id)||(!manual&&photos.has(id)))return;
-    pending.add(id);
+    if(!seen.has(id)||(!manual&&(pending.has(id)||photos.has(id))))return;
     const ticket=++lastWrite;
+    // A shutter press takes priority over an automatic photo whose JPEG
+    // is still encoding. A late callback must never replace the newer shot.
+    pending.set(id,ticket);
     const feedback=message=>{if(manual&&ticket===lastWrite)notify(message);};
     try{
       canvas.toBlob(blob=>{
+        if(pending.get(id)!==ticket)return;
         pending.delete(id);
         if(!blob){feedback('Could not save the photo. Try again.');return;}
         const when=Date.now();
