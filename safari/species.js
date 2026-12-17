@@ -53,8 +53,8 @@ export const species = {
   },
   "lamarcks-dung-beetle": {
     name: "Lamarck’s dung beetle", latin: "Scarabaeus lamarcki", height: 0.015,
-    note: "This beetle uses the sun to steer its dung ball. Keeping a straight line gets harder when the sun is overhead.",
-    source: "https://www.lunduniversity.lu.se/publication/02d893a6-7467-404a-926e-ce9723b0be46"
+    note: "Watch the six feet. Two step backward on the ground while the other four turn the ball of dung.",
+    source: "https://doi.org/10.1038/s41598-020-66248-7"
   },
   "mound-building-termite": {
     name: "Mound-building termite", latin: "Macrotermes bellicosus", height: 0.003,

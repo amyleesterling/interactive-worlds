@@ -46,7 +46,6 @@ const body = {
   'olive-baboon':[.32,.696,.479,.823,-.41,.696],
   meerkat:[.015,.677,.054,.822,-.027,.286],
   'south-african-springhare':[.285,.573,.447,.664,-.13,.283],
-  'lamarcks-dung-beetle':[.22,.67,.473,.58],
   'desert-locust':[.59,.46,.887,.513],
   'mound-building-termite':[.54,.44,.97,.443]
 };

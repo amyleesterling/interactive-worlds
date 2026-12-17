@@ -3,6 +3,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {animalFile} from './roster.js';
 import {species} from './species.js';
 import {rigAnimal} from './motion.js';
+import {rollingBeetle} from './beetle.js';
 import {ground} from './ground.js';
 
 const main='https://amyleesterling.github.io/the-animal-game/models/';
@@ -38,7 +39,8 @@ export async function animal(id,ratio=1) {
   const source=await load(id), copy=source.clone(true);
   users.set(id,1+(users.get(id)||0));
   const parent=new T.Group(), display=new T.Group();
-  const rig=rigAnimal(copy,id,id==='cheetah' && ratio<.6);
+  const beetle=id==='lamarcks-dung-beetle';
+  let rig=beetle?null:rigAnimal(copy,id,id==='cheetah' && ratio<.6);
   const bounds=new T.Box3().setFromObject(copy,true);
   const size=bounds.getSize(new T.Vector3());
   const center=bounds.getCenter(new T.Vector3());
@@ -55,10 +57,20 @@ export async function animal(id,ratio=1) {
     obj.material.side=T.DoubleSide;
   });
   const extent=size.clone().multiplyScalar(height/size.y);
+  if(beetle){
+    // Measure standing height before posing the beetle against its ball.
+    rig=rollingBeetle(copy,patch,shadow);
+    copy.position.set(0,0,0);
+    extent.copy(rig.study.size).multiplyScalar(display.scale.x);
+  }
   const pool=new T.Mesh(patch,shadow);
-  pool.scale.set(Math.max(extent.x*2.2,height*.75),1,extent.z*1.24);
-  pool.renderOrder=2;
-  parent.add(pool,display);
+  // The beetle carries its own contact shadows as it moves across the soil.
+  if(!beetle){
+    pool.scale.set(Math.max(extent.x*2.2,height*.75),1,extent.z*1.24);
+    pool.renderOrder=2;
+    parent.add(pool);
+  }
+  parent.add(display);
   return {
     id,rig,height,extent,parent,display,pool,
     stand(x,z,heading){
@@ -68,6 +80,7 @@ export async function animal(id,ratio=1) {
     },
     dispose(){
       parent.removeFromParent();
+      rig.dispose?.();
       copy.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.dispose();o.geometry.dispose();}});
       // Models reused in the background stay resident. Release large texture
       // allocations for species the visitor has moved past.

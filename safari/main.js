@@ -68,8 +68,9 @@ resize();
 addEventListener('resize',resize);
 function center(){
   azimuth=0;tilt=0;zoom=1;auto=true;
-  spin=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? -.16 : -1.22;
-  roll=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth' ? .9 : .08;
+  const butterfly=current?.id==='african-monarch'||current?.id==='mopane-emperor-moth';
+  spin=current?.rig.study?.spin ?? (butterfly ? -.16 : -1.22);
+  roll=current?.rig.study?.tilt ?? (butterfly ? .9 : .08);
   updateFov();
 }
 
@@ -383,12 +384,17 @@ function encounter(dt,vr,axes){
     const span=Math.max(extent.z,extent.x,height);
     const room=vr?1.45:2*2.25*Math.tan(camera.fov*Math.PI/360);
     const narrow=!vr && camera.aspect<1;
-    const factor=vr?room/span:Math.min(room*(narrow?.38:.58)/height,room*camera.aspect*.75/span)*zoom;
+    const studyHeight=rig.study?extent.y:height;
+    const fill=rig.study ? (narrow || innerHeight<610 ? .35 : .44) : (narrow ? .38 : .58);
+    const width=rig.study && narrow ? .90 : .75;
+    const factor=vr?room/span:Math.min(room*fill/studyHeight,room*camera.aspect*width/span)*zoom;
     parent.scale.setScalar(factor);
-    display.position.y=-height*.5;
-    parent.position.set(0,eye+(vr?.05:room*(narrow?.109:.085)),-2.25);
+    display.position.y=-studyHeight*.5;
+    // Leave the lower left clear for the field note on short landscape phones.
+    const offset=rig.study && !vr && !narrow && innerHeight<410 && innerWidth<720 ? room*.25 : 0;
+    parent.position.set(offset,eye+(vr?.05:room*(narrow?.109:.085)),-2.25);
     parent.rotation.set(roll,spin,0,'XYZ');
-    rig.update(t,0);
+    rig.update(t,0,true);
     return;
   }
   if(Math.abs(axes.throttle)<.035)lockThrottle=false;

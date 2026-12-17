@@ -11,6 +11,12 @@ The hide has its own two glTF skins, each with 25 bones. The cubs share one juve
 - `hide-land.js` defines the fork and rock locations. Keep these consistent with landing points and the four local grass patches in `hide.js`.
 - `savanna-audio.js` generates wind, insects and calls via Web Audio. Audio starts with the visitor's gesture. Keep `?preview=1` silent and free of controls.
 
+## Dung beetle
+
+[Lamarck’s dung beetle](https://interactive-worlds-two.vercel.app/safari/#lamarcks-dung-beetle) starts magnified. The leg landmarks in `beetle.js` fit the original standing GLB, with its head toward +Z. Keep the 15 mm standing height for scale before posing. The ball is about 30 mm across. Each middle leg moves with the opposite hind leg, following [high-speed recordings of the species](https://doi.org/10.1038/s41598-020-66248-7). One distance drives the feet, the ball’s rotation and either the moving sand in close-up or the path beside the Jeep.
+
+Run `node --test tests/beetle.mjs` to check the claw contacts and roll. In the close-up, rotate to see both sides, pause and return to Jeep view. Visit the termite, then go back to confirm that the beetle and ball return together.
+
 ## Checks
 
 Run `node --test tests/cheetahs.mjs` from the repository root. The test measures all sixteen paw joints through one loop and requires a stationary support paw outside each flight. Serve the repository root with `python -m http.server 8000` and open [the local hide](http://localhost:8000/safari/hide.html). Select **Watch the family**, then toggle sound and binoculars. Watch a full loop, including the turn on the branch and the mother's landing. Drag off target and use **Find family** in portrait and landscape. In a headset, test trigger and pinch, release the scope and exit. Test the jeep tour after edits to shared files.
