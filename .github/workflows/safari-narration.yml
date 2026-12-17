@@ -1,0 +1,34 @@
+name: Record Safari field notes
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/safari-first-light]
+    paths: [.github/workflows/safari-narration.yml]
+permissions:
+  contents: write
+concurrency: safari-narration
+jobs:
+  record:
+    if: github.ref == 'refs/heads/codex/safari-first-light'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: safari
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record missing clips
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node safari/tools/narrate.mjs
+      - name: Save recordings to review branch, including partial runs
+        if: always() && hashFiles('safari/assets/voice/*.mp3') != ''
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- safari/assets/voice/*.mp3
+          git diff --cached --quiet && exit 0
+          git commit -m "Record the Safari guide with Amy's selected ElevenLabs voice"
+          git push origin HEAD:refs/heads/codex/safari-first-light
