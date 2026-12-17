@@ -8,6 +8,25 @@ const key=process.env.ELEVENLABS_API_KEY;
 if(!key)throw Error('ELEVENLABS_API_KEY is missing');
 const dir=new URL('../assets/voice/',import.meta.url);
 await mkdir(dir,{recursive:true});
+// Report only the type of limit. API responses can include private account
+// details, and workflow logs may be public.
+async function quotaHint(message,characters){
+  if(/api[ _-]?key|key[ _-]?(limit|quota)/i.test(message))return 'check the API key credit cap';
+  try{
+    const res=await fetch('https://api.elevenlabs.io/v1/user/subscription',{
+      headers:{'xi-api-key':key},signal:AbortSignal.timeout(10000),redirect:'error'
+    });
+    if(res.ok){
+      const {character_count:used,character_limit:limit}=await res.json();
+      if(Number.isFinite(limit)&&Number.isFinite(used)){
+        return limit-used>=characters
+          ? 'check the API key or member cap'
+          : 'check the workspace linked to this key';
+      }
+    }
+  }catch{ /* A speech-only key may not have subscription read access. */ }
+  return 'verify key credit cap and workspace';
+}
 async function manifest(){
   const files=await readdir(dir);
   const ready=roster.filter(id=>files.includes(id+'.mp3'));
@@ -18,16 +37,18 @@ for(const id of roster){
   const file=new URL(id+'.mp3',dir);
   if((await stat(file).catch(()=>null))?.size>4096)continue;
   const {name,note}=species[id];
+  const text=name+'. '+note;
   const res=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{
-    method:'POST',signal:AbortSignal.timeout(60000),
+    method:'POST',signal:AbortSignal.timeout(60000),redirect:'error',
     headers:{'content-type':'application/json','xi-api-key':key},
-    body:JSON.stringify({text:name+'. '+note,model_id:'eleven_multilingual_v2',
+    body:JSON.stringify({text,model_id:'eleven_multilingual_v2',
       voice_settings:{stability:.52,similarity_boost:.8,speed:.94}})
   });
   if(!res.ok){
     const details=(await res.json().catch(()=>null))?.detail;
     const reason=String(details?.status||details?.code||'unknown').replace(/[^a-z_]/gi,'');
-    throw Error(id+' generation failed: HTTP '+res.status+' '+reason);
+    const hint=reason==='quota_exceeded'?' — '+await quotaHint(details.message,text.length):'';
+    throw Error(id+' generation failed: HTTP '+res.status+' '+reason+hint);
   }
   const data=Buffer.from(await res.arrayBuffer());
   if(!res.headers.get('content-type')?.startsWith('audio/')||data.length<4096)throw Error('Invalid recording for '+id);
