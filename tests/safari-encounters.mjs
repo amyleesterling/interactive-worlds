@@ -125,8 +125,50 @@ test('the trunk curls into a smooth arc and returns to its original reach',()=>{
   }
 });
 
+function webpSize(data){
+  assert.equal(data.toString('ascii',8,12),'WEBP');
+  const chunk=data.toString('ascii',12,16);
+  if(chunk==='VP8X')return [1+data.readUIntLE(24,3),1+data.readUIntLE(27,3)];
+  if(chunk==='VP8L'){
+    const bits=data.readUInt32LE(21);
+    return [1+(bits&16383),1+((bits>>>14)&16383)];
+  }
+  assert.equal(chunk,'VP8 ');
+  return [data.readUInt16LE(26)&16383,data.readUInt16LE(28)&16383];
+}
+
+test('the guide covers all 35 stops and each separate close-up texture is 2048 square',async()=>{
+  const atlas=await readFile(new URL('../safari/assets/guide.webp',import.meta.url));
+  const [w,h]=webpSize(atlas);
+  assert.equal(w/7,h/5);
+  assert.equal(roster.length,7*5);
+  assert.ok(w/7>=384);
+  for(const id of roster){
+    if(localModels.has(id)||id==='zebra')continue;
+    const map=await readFile(new URL('../safari/assets/detail/'+id+'.webp',import.meta.url));
+    assert.deepEqual(webpSize(map),[2048,2048],id);
+  }
+});
+
+// Count disconnected parts of a welded mesh on one side of a plane.
+// Each remaining component must be a separate hoof or horn.
+function countParts(positions,edges,stride,keep){
+  const parent=[...positions.keys()].map((xyz,i)=>keep(Number(xyz.split(',')[1]))?i:-1);
+  function root(i){
+    while(i!==parent[i])i=parent[i];
+    return i;
+  }
+  for(const edge of edges){
+    const a=Math.floor(edge/stride),b=edge%stride;
+    if(parent[a]!==-1&&parent[b]!==-1)parent[root(a)]=root(b);
+  }
+  return parent.filter((p,i)=>p===i).length;
+}
+
 test('the rebuilt skins form closed surfaces across UV seams',async()=>{
-  assert.deepEqual(localModels,new Set(['african-elephant','common-warthog','cape-porcupine','lion']));
+  assert.deepEqual(localModels,new Set(['african-elephant','common-warthog','cape-porcupine','lion',
+    'bat-eared-fox','spotted-hyena','thomsons-gazelle',
+    'banded-mongoose','olive-baboon','vervet-monkey']));
   for(const id of localModels){
     const glb=await readFile(new URL('../safari/'+animalFile(id),import.meta.url));
     assert.equal(glb.toString('ascii',0,4),'glTF');
@@ -135,9 +177,16 @@ test('the rebuilt skins form closed surfaces across UV seams',async()=>{
     const primitive=json.meshes[0].primitives[0];
     assert.ok(json.accessors[primitive.indices].count>=3*30000,id);
     assert.ok('NORMAL' in primitive.attributes);
-    // All three GLBs store contiguous uncompressed positions and indices.
+    // These GLBs store contiguous uncompressed positions and indices.
     // Weld coincident UV splits. Each edge needs two opposing windings.
     const start=28+glb.readUInt32LE(12);
+    // The hand-sculpted porcupine is shaded directly in object space.
+    if(id!=='cape-porcupine'){
+      const texture=json.materials[primitive.material].pbrMetallicRoughness.baseColorTexture;
+      const source=json.textures[texture.index].extensions.EXT_texture_webp.source;
+      const image=json.bufferViews[json.images[source].bufferView];
+      assert.deepEqual(webpSize(glb.subarray(start+image.byteOffset)),[2048,2048],id);
+    }
     function accessor(i){
       const a=json.accessors[i],view=json.bufferViews[a.bufferView];
       return {...a,offset:start+(view.byteOffset||0)+(a.byteOffset||0)};
@@ -161,6 +210,13 @@ test('the rebuilt skins form closed surfaces across UV seams',async()=>{
       edges.add(edge);
     }
     for(const edge of edges)assert.ok(edges.has((edge%p.count)*p.count+Math.floor(edge/p.count)),id+' open seam');
+    if(id==='thomsons-gazelle'){
+      assert.equal(countParts(positions,edges,p.count,y=>y<.16),4,'four separate hooves');
+      assert.equal(countParts(positions,edges,p.count,y=>y>.91),2,'a pair of horns');
+    }
+    if(['banded-mongoose','olive-baboon','vervet-monkey'].includes(id)){
+      assert.equal(countParts(positions,edges,p.count,y=>y<.075),4,id+' distinct feet');
+    }
   }
 });
 

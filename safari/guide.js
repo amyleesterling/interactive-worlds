@@ -1,4 +1,4 @@
-import {roster,portraits} from './roster.js';
+import {roster} from './roster.js';
 import {species} from './species.js';
 import {fieldJournal} from './journal.js';
 
@@ -45,7 +45,6 @@ export function fieldGuide(select,sound,getDay=()=>'sunrise') {
     card.querySelector('p').textContent = info.note;
     const icon = card.querySelector('i');
     icon.style.backgroundPosition = (i%7)/6*100+'% '+Math.floor(i/7)/4*100+'%';
-    if(portraits[id])icon.style.background='url('+portraits[id]+') center/contain no-repeat';
     link.href = info.source;
     link.setAttribute('aria-label','Source for '+info.name+' (opens in a new tab)');
     drive.dataset.id = id;

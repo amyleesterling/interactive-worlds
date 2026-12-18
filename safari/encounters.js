@@ -83,7 +83,10 @@ export function perform(id,s,t,j,day){
     case 'african-buffalo':
       neck.rotation.x-=.32*a;head.rotation.y+=.44*a*turn;break;
     case 'thomsons-gazelle':
-      neck.rotation.x+=.69*a;head.rotation.x+=.32*a*(1+.19*sin(9*s));break;
+      neck.rotation.x=lerp(neck.rotation.x,.91+.023*sin(4.8*s),a);
+      upperNeck.rotation.x=lerp(upperNeck.rotation.x,.78+.013*sin(4.8*s),a);
+      head.rotation.x=lerp(head.rotation.x,-.32+.074*sin(9*s),a);
+      head.rotation.y+=.19*a;break;
     case 'common-warthog':{
       const flag=smoothstep(s,4.33,4.72)*(1-smoothstep(s,5.91,6.69));
       tail.rotation.x=flag*(2.56+.05*sin(18*s));tip.rotation.x=.13*flag;
@@ -95,9 +98,17 @@ export function perform(id,s,t,j,day){
     case 'cheetah':
       tail.rotation.y+=a*.86*sin(2.82*s);tip.rotation.y+=a*.56*cos(2.82*s);head.rotation.y-=.24*a*turn;break;
     case 'spotted-hyena':
+      head.rotation.z=lerp(head.rotation.z,.27,a);
+      head.rotation.y=lerp(head.rotation.y,.27+.31*Math.tanh(2.2*turn),a);
+      break;
     case 'bat-eared-fox':
-      head.rotation.z+=.38*a;head.rotation.y+=.42*a*Math.tanh(5*turn);
-      if(ears)ears.forEach((ear,i)=>ear.rotation.z+=a*(i?-.5:.5)*(.76+.24*sin(10*s+i)));
+      head.rotation.y=lerp(head.rotation.y,.41+.19*sin(4.1*s),a);
+      head.rotation.z=lerp(head.rotation.z,.17*sin(2.2*s),a);
+      ears.forEach((ear,i)=>{
+        const sign=i?1:-1;
+        ear.rotation.y=lerp(ear.rotation.y,sign*(.24+.34*sin(6.1*s+i*2.3)),a);
+        ear.rotation.z=lerp(ear.rotation.z,sign*(.1+.15*sin(8.1*s+i*2.2)),a);
+      });
       break;
     case 'meerkat':
       neck.rotation.x-=.29*a;head.rotation.y+=.68*a*Math.tanh(3*turn);break;

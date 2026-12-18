@@ -3,7 +3,7 @@ import {perform,emphasis,sprint} from './encounters.js';
 import {splitLips,lionMouth} from './encounter-parts.js';
 import {trunkChain,bindTrunk,elephantSprig} from './trunk.js';
 import {porcupine} from './porcupine.js';
-import {guardHairs} from './groom.js';
+import {guardHairs,shortCoat} from './groom.js';
 import {eyes} from './eyes.js';
 // Runtime rigs for the 35 meshes in the Sunset Safari collection.
 // Mesh-local landmarks are measured in units of standing height, with +Z
@@ -21,11 +21,14 @@ const gait = {
   zebra:[.63,1.02,.36, [.23,.62,.21,.27,.21,.075],[-.35,.65,-.43,.29,-.41,.075]],
   cheetah:[.69,.96,.40,[.43,.66,.43,.30,.42,.085,-.055],[-.06,.69,-.19,.27,-.19,.085,.073]],
   lion:[.62,1.19,.33,[.27,.65,.28,.27,.29,.09,-.036],[-.44,.66,-.54,.23,-.53,.09,-.08]],
-  'thomsons-gazelle':[.51,.88,.37,[.07,.54,.05,.27,.047,.04,0,.02],[-.19,.575,-.31,.28,-.327,.04,0,.02]],
+  'thomsons-gazelle':[.51,.88,.37,[.063,.54,.04,.27,.042,.04,-.033],[-.198,.575,-.321,.28,-.335,.04,.042]],
   'african-buffalo':[.62,1.38,.31,[.18,.68,.17,.27,.18,.09,-.069],[-.61,.72,-.76,.32,-.75,.09,-.091]],
-  'bat-eared-fox':[.53,.76,.31,[.18,.51,.228,.24,.29,.052,0,-.11],[-.27,.51,-.39,.20,-.39,.052,0,-.10]],
+  'bat-eared-fox':[.53,.76,.308,[.193,.522,.244,.226,.292,.054,-.04,-.041],[-.263,.533,-.401,.204,-.376,.054,.019,-.006]],
+  'banded-mongoose':[.61,.64,.259,[1.052,.61,1.042,.258,1.078,.064,-.08],[-.415,.624,-.446,.236,-.417,.058,.116]],
+  'olive-baboon':[.62,1.07,.316,[.268,.636,.316,.259,.346,.05,-.054],[-.289,.572,-.359,.23,-.405,.052,.07]],
+  'vervet-monkey':[.67,.88,.365,[.631,.611,.742,.285,.801,.048,-.036],[-.017,.63,-.081,.249,-.138,.05,-.129]],
   'common-warthog':[.62,.93,.31,[.17,.63,.19,.24,.22,.07,-.076],[-.5,.64,-.61,.29,-.56,.07,.065]],
-  'spotted-hyena':[.58,.91,.33,[.29,.62,.30,.27,.34,.07],[-.31,.59,-.45,.21,-.35,.07]],
+  'spotted-hyena':[.58,.91,.314,[.247,.585,.269,.257,.314,.065],[-.328,.54,-.453,.20,-.367,.066]],
   'african-elephant':[.47,1.64,.31,[.16,.63,.17,.30,.18,.08,-.051],[-.31,.60,-.33,.27,-.33,.08,.041]],
   hippopotamus:[.38,1.15,.185,[.23,.415,.20,.19,.26,.067],[-.74,.43,-.84,.18,-.8,.067]]
 };
@@ -35,22 +38,22 @@ const body = {
   zebra:[.25,.66,.455,.82,-.46,.69],
   cheetah:[.39,.69,.555,.88,-.19,.77],
   lion:[.22,.66,.56,.8,-.5,.704],
-  'thomsons-gazelle':[.129,.56,.21,.8,-.34,.618],
+  'thomsons-gazelle':[.105,.558,.222,.777,-.347,.617],
   'african-buffalo':[.35,.71,.586,.805,-.73,.89],
-  'bat-eared-fox':[.2,.59,.396,.776,-.397,.52],
+  'bat-eared-fox':[.253,.559,.493,.733,-.427,.502],
   'common-warthog':[.23,.71,.48,.60,-.714,.756],
-  'spotted-hyena':[.32,.68,.51,.78,-.46,.685],
+  'spotted-hyena':[.262,.625,.466,.751,-.478,.602],
   'african-elephant':[.18,.75,.327,.825,-.48,.686],
   hippopotamus:[.47,.69,.764,.79,-.99,.82],
   giraffe:[.115,.58,.249,.9,-.226,.525],
   aardvark:[.46,.64,.747,.57,-.47,.578],
-  'banded-mongoose':[.92,.72,1.25,.78,-1.14,.68],
+  'banded-mongoose':[1.096,.681,1.447,.787,-.651,.63],
   'naked-mole-rat':[.636,.60,.918,.714,-.96,.472],
   'striped-grass-mouse':[.54,.62,.92,.648,-.378,.307],
   'nile-monitor':[.81,.55,1.385,.83,-.08,.336],
-  'vervet-monkey':[.6,.726,.91,.796,-.622,.727],
-  'olive-baboon':[.32,.696,.479,.823,-.41,.696],
-  meerkat:[.015,.677,.054,.822,-.027,.286],
+  'vervet-monkey':[.729,.68,1.052,.813,-.427,.66],
+  'olive-baboon':[.297,.687,.456,.835,-.431,.68],
+  meerkat:[.015,.692,.054,.878,-.027,.286],
   'south-african-springhare':[.285,.573,.447,.664,-.13,.283],
   'lamarcks-dung-beetle':[.22,.67,.473,.58],
   'desert-locust':[.59,.46,.887,.513],
@@ -68,9 +71,21 @@ const birds = {
   secretarybird:[.128,.566,.245,.824]
 };
 
+// The long, down-curved bills cross several horizontal neck bands.
+// Weight the entire bill to the skull, including the part below the chin.
+// Each pair gives the back and lower edge of the protruding bill.
+const bill = {
+  'marabou-stork':[.186,.62],
+  'southern-ground-hornbill':[.449,.71],
+  'grey-crowned-crane':[.258,.794],
+  secretarybird:[.399,.811],
+  'common-ostrich':[.262,.899],
+  'red-billed-oxpecker':[.526,.845]
+};
+
 // Connected components below the belly separate paws from nearby tails,
 // tusks and manes. Weld UV splits for classification only.
-function findLimbs(geo, xyz, cut, fore, hind, fox){
+function findLimbs(geo, xyz, cut, fore, hind){
   const n=xyz.length, weld=new Uint32Array(n), parents=new Uint32Array(n), seen=new Map();
   function find(i){
     while(parents[i]!==i) i=parents[i]=parents[parents[i]];
@@ -106,9 +121,8 @@ function findLimbs(geo, xyz, cut, fore, hind, fox){
   const score=new Float32Array(4*n), edges=new Float32Array(idx.length);
   for(let i=0;i<n;i++){
     const [x,y,z]=xyz[i];
-    let tag=feet.get(find(i));
+    const tag=feet.get(find(i));
     if(tag===undefined) continue;
-    if(fox && z>0) tag=x>-.094?0:1;
     score[4*weld[i]+tag]=1;
   }
   for(let i=0;i<idx.length;i++){
@@ -139,19 +153,6 @@ function findLimbs(geo, xyz, cut, fore, hind, fox){
     }
     return [tag,smoothstep(best,0,.98)*(1-.84*smoothstep(second,0,.6))];
   };
-}
-
-// The source gazelle's two hocks each branch into two hooves. Fold the
-// superfluous branches into their respective hocks on the private copy.
-function repairGazelle(geo,xyz,H,origin){
-  const pos=geo.attributes.position;
-  xyz.forEach(([x,y,z],i)=>{
-    if(y<.253 && z<-.14 && z>-.276-y*.133){
-      const X=x>.02?.066:-.024;
-      xyz[i]=[X,.274,-.318];
-      pos.setXYZ(i,X*H+origin.x,.274*H+origin.y,-.318*H+origin.z);
-    }
-  });
 }
 
 // Solve rotations and joint offsets from a planted paw trajectory. In
@@ -224,7 +225,6 @@ export function rigAnimal(root,id,cub=false,high=true){
   if(!data&&!winged) return idle;
   const geo=original.geometry.clone();
   if(id==='african-monarch') geo.rotateX(Math.PI/2);
-  if(id==='bat-eared-fox') geo.rotateY(.419);
   geo.computeBoundingBox();
   const bounds=geo.boundingBox, H=bounds.max.y-bounds.min.y;
   const origin=bounds.getCenter(new T.Vector3());
@@ -233,10 +233,9 @@ export function rigAnimal(root,id,cub=false,high=true){
   const xyz=Array.from({length:position.count},(_,i)=>[
     (position.getX(i)-origin.x)/H,(position.getY(i)-origin.y)/H,(position.getZ(i)-origin.z)/H
   ]);
-  if(id==='thomsons-gazelle') repairGazelle(geo,xyz,H,origin);
   const lip=id==='lion'?splitLips(geo,xyz):null;
   const [stride=0,period=1,cut,fore,hind]=gait[id]||[];
-  const limb=stride?findLimbs(geo,xyz,cut,fore,hind,id==='bat-eared-fox'):null;
+  const limb=stride?findLimbs(geo,xyz,cut,fore,hind):null;
   if(id==='cheetah')fitCheetah(geo,xyz,H,origin,cub,limb);
   const skin=new T.SkinnedMesh(geo,original.material);
   if(cub||['lion','common-warthog','african-elephant'].includes(id)){
@@ -295,7 +294,9 @@ export function rigAnimal(root,id,cub=false,high=true){
   }else{
     const [nz,ny,hz,hy,tz,ty]=data;
     neck=joint('neck',spine,nz,ny);
-    if(id==='giraffe'||bird&&hy-ny>.25){
+    if(id==='thomsons-gazelle'){
+      upperNeck=joint('upper neck',neck,.198,.672);
+    }else if(id==='giraffe'||bird&&hy-ny>.25){
       upperNeck=joint('upper neck',neck,(nz+hz)*.5,(ny+hy)*.5);
     }
     head=joint('head',upperNeck||neck,cub?hz-.026:hz,hy);
@@ -327,8 +328,10 @@ export function rigAnimal(root,id,cub=false,high=true){
     }
     if(tz!==undefined){
       tail=joint('tail',spine,tz,ty);
-      tip=id==='thomsons-gazelle'?joint('tail end',tail,-.358,.529,.025):
-        joint('tail end',tail,tz-.14,ty-.24);
+      const end=id==='thomsons-gazelle'?[-.367,.529,.003]:
+        id==='banded-mongoose'?[-1.185,.348]:
+        id==='olive-baboon'?[-.701,.57]:id==='vervet-monkey'?[-.843,.342]:[tz-.14,ty-.24];
+      tip=joint('tail end',tail,...end);
     }
     if(isElephant){
       trunk=trunkChain(head,joint);
@@ -338,7 +341,7 @@ export function rigAnimal(root,id,cub=false,high=true){
     if(isElephant || id==='zebra' || id==='bat-eared-fox'){
       ears=[-1,1].map(side=>{
         const [z,y,x]=isElephant?[.256,.83,side*.104]:
-          id==='zebra'?[.495,.89,side*.041]:[.52+.081*side,.821,.115+side*.045];
+          id==='zebra'?[.495,.89,side*.041]:[.526-.013*side,.828,.016+side*.07];
         return joint(side>0?'left ear':'right ear',head,z,y,x);
       });
     }
@@ -369,16 +372,19 @@ export function rigAnimal(root,id,cub=false,high=true){
         return;
       }
       let tailMix=tail?smoothstep(tz-z,-.028,stride ? .092 : .23):0;
-      if(id==='thomsons-gazelle'&&y>.41&&z<-.34&&abs(x-.025)<.026){
+      if(id==='thomsons-gazelle'&&y>.41&&z<-.34&&abs(x-.003)<.032){
         // The short tuft lies between the hocks, close to the hind legs.
         const tuft=smoothstep(-z,.34,.364)*smoothstep(y,.41,.46);
         weight(i,tip,1-smoothstep(y,.48,.557),tail,tuft);
         return;
       }
       if(id==='african-buffalo') tailMix*=1-smoothstep(abs(x),.012,.065);
+      if(id==='banded-mongoose')tailMix=smoothstep(-z,.634,.817);
+      if(id==='olive-baboon')tailMix*=smoothstep(-z,.437,.542);
+      if(id==='meerkat')tailMix*=1-smoothstep(y,.281,.425);
       if(!stride && y<.37) tailMix*=smoothstep(y,.018,.36);
       if(!legMix && tailMix>0){
-        const w=smoothstep((tz-z)+(ty-y),.22,.48);
+        const w=id==='banded-mongoose'?smoothstep(-z,.953,1.362):smoothstep((tz-z)+(ty-y),.22,.48);
         weight(i,tip,w,tail,tailMix);
         return;
       }
@@ -389,6 +395,45 @@ export function rigAnimal(root,id,cub=false,high=true){
         if(y<(ay+ky)*.5) weight(i,leg.foot,1-smoothstep(y,ay-(cub?.034:.012),ay+(cub?.081:.055)),knee,legMix);
         else weight(i,knee,1-smoothstep(y,ky-(cub?.073:.042),ky+(cub?.095:.066)),upper,legMix);
         return;
+      }
+      if(id==='meerkat'){
+        // The standing sentry has a vertical neck. Keep the rear of its
+        // skull and both ears attached when it scans from side to side.
+        weight(i,head,smoothstep(y,.813,.883),neck,smoothstep(y,.67,.797));
+        return;
+      }
+      if(id==='thomsons-gazelle'){
+        // Both horns and ears belong to the rigid skull, including the
+        // tips sweeping back past the neck. Only the throat should bend.
+        const u=y+.36*(z-.17);
+        const neckBase=smoothstep(u,.475,.658)*smoothstep(z,-.04,.139);
+        const skull=Math.max(smoothstep(y,.695,.774),smoothstep(z,.249,.284));
+        if(skull>0)weight(i,head,skull,upperNeck,neckBase);
+        else weight(i,upperNeck,smoothstep(u,.581,.703),neck,neckBase);
+        return;
+      }
+      if(id==='spotted-hyena'){
+        const skull=Math.max(smoothstep(z,.393,.514),smoothstep(y,.721,.805)*smoothstep(z,.291,.393));
+        weight(i,head,skull,neck,smoothstep(z,.156,.373)*smoothstep(y,.387,.613));
+        return;
+      }
+      if(id==='olive-baboon'||id==='banded-mongoose'){
+        const base=smoothstep(y,.404,.625)*smoothstep(z,nz-.12,nz+.127);
+        const skull=Math.max(smoothstep(z,hz-.079,hz+.083),smoothstep(y,.797,.91)*smoothstep(z,nz,hz));
+        weight(i,head,skull,neck,base);
+        return;
+      }
+      if(id==='vervet-monkey'){
+        const base=smoothstep(z,.59,.949)*smoothstep(y,.376,.607);
+        weight(i,head,smoothstep(z,.851,1.068),neck,base);
+        return;
+      }
+      if(bird){
+        const beak=bill[id];
+        if(beak&&z>beak[0]&&y>beak[1]){
+          weight(i,head);
+          return;
+        }
       }
       // Folded wings move only across the outer flanks. Leave a soft
       // transition to the breast, legs and the base of the neck.
@@ -407,17 +452,20 @@ export function rigAnimal(root,id,cub=false,high=true){
         else weight(i,head,smoothstep(u,.73,1.03),upperNeck,blend);
         return;
       }
-      const neckBlend=lip?smoothstep(y,.30,.65)*smoothstep(z,.14,.52):
+      const fox=id==='bat-eared-fox';
+      const neckBlend=fox?smoothstep(z,.203,.385)*smoothstep(y,.419,.655):
+        lip?smoothstep(y,.30,.65)*smoothstep(z,.14,.52):
         bird?smoothstep(y,ny+.013,hy-.01)*smoothstep(z,nz-.19,nz+.02):
         smoothstep(z+.19*(y-ny),nz-.077,nz+.14);
-      const skull=bird?smoothstep(y,hy-.052,hy+.056):smoothstep(z,hz-.07,hz+.074);
+      const skull=fox?Math.max(smoothstep(y,.664,.788),smoothstep(z,.484,.565)):
+        bird?smoothstep(y,hy-.052,hy+.056):smoothstep(z,hz-.07,hz+.074);
       weight(i,head,skull,neck,neckBlend*smoothstep(y,.09,.34));
       if(ears){
         const amount=isElephant?smoothstep(abs(x),.127,.221)*smoothstep(y,.604,.715)*smoothstep(z,.09,.19)
           :id==='zebra'?smoothstep(y,.886,.94)*smoothstep(abs(x),.026,.05)*smoothstep(z,.41,.48)
-          :smoothstep(y,.82,.91);
+          :smoothstep(y,.818,.89)*smoothstep(abs(x-.014),.009,.041);
         if(amount>0){
-          const ear=ears[Number(id==='bat-eared-fox'?z>.53:x>0)];
+          const ear=ears[Number(x>(id==='bat-eared-fox'?.014:0))];
           const j=i*4;
           jointIndices[j+3]=ear.slot;
           weights[j+3]=amount;
@@ -433,6 +481,7 @@ export function rigAnimal(root,id,cub=false,high=true){
   original.parent.add(skin);
   original.removeFromParent();
   if(id==='lion'||id==='common-warthog')guardHairs(skin,id,xyz,H,high);
+  if(high)shortCoat(skin,id,xyz,H);
   const blink=high&&head?eyes(id,head,H,head.pivot.clone().sub(origin)):null;
   const restY=spine.position.y;
   const joints={wings,neck,head,upperNeck,tail,tip,ears,trunk,tongue,openMouth,sprig};
@@ -474,6 +523,7 @@ export function rigAnimal(root,id,cub=false,high=true){
       if(isElephant){
         ears[n].rotation.y=side*.34*sin(2.54*t+side*.18)*(.55+.45*cos(t*.65));
       }else {
+        ears[n].rotation.y=0;
         ears[n].rotation.z=side*(.21*twitch+.065*sin(2.21*t+n));
         ears[n].rotation.x=.096*sin(t*1.73+n)+.32*twitch;
       }

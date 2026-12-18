@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {wingInput} from '../wing-input.js';
 import {drawMap} from './map.js';
-import {roster,portraits} from './roster.js';
+import {roster} from './roster.js';
 import {species} from './species.js';
 import {timeName} from './daylight.js';
 
@@ -87,13 +87,6 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   const blocked=()=>driving() || performance.now()<blockedUntil;
   atlas.onload=()=>paint();
   atlas.src=new URL('./assets/guide.webp',import.meta.url).href;
-  const drawings=new Map();
-  for(const [id,file] of Object.entries(portraits)){
-    const image=new Image();
-    image.onload=()=>paint();
-    image.src=new URL(file,import.meta.url).href;
-    drawings.set(id,image);
-  }
 
   function plate(x,y,w,h,r,color){
     const c=view.ctx;
@@ -111,11 +104,6 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     if(collection&&snap?.naturalWidth){
       const side=Math.min(snap.naturalWidth,snap.naturalHeight);
       c.drawImage(snap,(snap.naturalWidth-side)/2,(snap.naturalHeight-side)/2,side,side,x+6,y+6,size-12,size-12);
-      return;
-    }
-    const drawing=drawings.get(roster[index]);
-    if(drawing?.naturalWidth){
-      c.drawImage(drawing,x,y,size,size);
       return;
     }
     if(!atlas.naturalWidth){

@@ -1,11 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import {skyLight} from './daylight.js';
 import {eye} from './habitat.js';
+import {localModels} from './roster.js';
 
 // Sample the front and back pads in the bind pose, then project those
 // same points through the current skeleton. Lifted feet cast less occlusion.
 function pawsFor(model){
-  if(!['african-elephant','cape-porcupine','lion','common-warthog'].includes(model.id))return null;
+  if(!localModels.has(model.id))return null;
   const skin=model.display.getObjectByProperty('isSkinnedMesh',true);
   const g=skin.geometry;
   if(!g.boundingBox)g.computeBoundingBox();
@@ -13,7 +14,12 @@ function pawsFor(model){
   const feet=Array.from({length:4},()=>[]);
   for(let i=0;i<p.count;i++){
     if(p.getY(i)>min.y+.025*height)continue;
-    const front=p.getZ(i)>(max.z+min.z)*.5,left=p.getX(i)>(max.x+min.x)*.5;
+    const z=(p.getZ(i)-(max.z+min.z)*.5)/height;
+    if(model.id==='bat-eared-fox'&&z<-.55)continue; // low tail brush
+    const front=z>(model.id==='thomsons-gazelle'?-.12:
+      model.id==='banded-mongoose'||model.id==='vervet-monkey'?.39:0);
+    const mid=model.id==='bat-eared-fox'&&front?-.039:0;
+    const left=p.getX(i)>(max.x+min.x)*.5+mid*height;
     feet[(front?0:2)+(left?1:0)].push(i);
   }
   const samples=feet.map(ids=>ids.filter((_,i)=>i%Math.max(1,Math.floor(ids.length/28))===0));
@@ -30,7 +36,9 @@ function pawsFor(model){
       center.set(0,0,0);
       for(const index of ids)center.add(skin.getVertexPosition(index,point));
       center.divideScalar(ids.length).applyMatrix4(matrix);
-      const size=model.id==='african-elephant'?.104:model.id==='cape-porcupine'?.12:.074;
+      const size=model.id==='african-elephant'?.104:model.id==='cape-porcupine'?.12:
+        model.id==='thomsons-gazelle'?.032:model.id==='bat-eared-fox'?.049:
+        model.id==='banded-mongoose'||model.id==='vervet-monkey'?.104:.074;
       const opacity=1-T.MathUtils.smoothstep(center.y/scale,.017,.109);
       spots[n].set(center.x,center.z,size*scale,opacity);
     }

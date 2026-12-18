@@ -6,14 +6,12 @@ export const roster = [
  'common-ostrich','grey-crowned-crane','secretarybird','southern-ground-hornbill','marabou-stork','helmeted-guineafowl','white-backed-vulture',
  'lilac-breasted-roller','red-billed-oxpecker','african-monarch','mopane-emperor-moth','desert-locust','lamarcks-dung-beetle','mound-building-termite'
 ];
-const originals = new Set(['giraffe','african-elephant','thomsons-gazelle','common-warthog','hippopotamus','lion','cheetah','spotted-hyena','common-ostrich']);
-export const localModels=new Set(['african-elephant','common-warthog','cape-porcupine','lion']);
-export const portraits={
- 'cape-porcupine':'./assets/porcupine.webp',
- 'common-warthog':'./assets/models/common-warthog.webp',
- 'african-elephant':'./assets/models/african-elephant.webp',
- lion:'./assets/models/lion.webp'
-};
+const originals = new Set(['giraffe','hippopotamus','cheetah','common-ostrich']);
+export const localModels=new Set([
+  'african-elephant','common-warthog','cape-porcupine','lion',
+  'bat-eared-fox','spotted-hyena','thomsons-gazelle',
+  'banded-mongoose','olive-baboon','vervet-monkey'
+]);
 export function animalFile(id) {
  if(localModels.has(id))return 'assets/models/'+id+'.glb';
  const folder = id==='zebra' ? '' : originals.has(id) ? 'test-animals/' : 'savanna-expansion/';

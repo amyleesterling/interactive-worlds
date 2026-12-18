@@ -17,6 +17,66 @@ globalThis.Image=class {
   set src(url){this.height=1;queueMicrotask(()=>this.onload());}
 };
 const loader=new GLTFLoader(),point=new Vector3();
+// Pick landmarks from the bill tips rather than the neck bands used to
+// bind them. They should be rigid through both the call and preen cycles.
+const billTip={
+  'marabou-stork':.254,'southern-ground-hornbill':.503,
+  'grey-crowned-crane':.286,secretarybird:.413,
+  'common-ostrich':.277,'red-billed-oxpecker':.575
+};
+function checkLandmarks(id,skin){
+  if(!(id in billTip)&&id!=='thomsons-gazelle')return;
+  const {position:p,skinIndex:j,skinWeight:w}=skin.geometry.attributes;
+  const {min,max}=skin.geometry.boundingBox,H=max.y-min.y;
+  const head=skin.skeleton.bones.findIndex(b=>b.name==='head');
+  let sampled=0;
+  for(let i=0;i<p.count;i++){
+    const y=(p.getY(i)-min.y)/H,z=(p.getZ(i)-(max.z+min.z)*.5)/H;
+    if(id==='thomsons-gazelle' ? y<.9 : z<billTip[id]||y<.606)continue;
+    let weight=0;
+    for(let k=4*i;k<4*i+4;k++)if(j.array[k]===head)weight+=w.array[k];
+    assert.ok(weight>.999,id+' rigid head landmarks');
+    sampled++;
+  }
+  assert.ok(sampled>8,id+' missing head landmarks');
+}
+// Check one complete walk. Each foot must have a patch of skin near the
+// ground. On its supporting half-step the vertical position is constant
+// and the foot's motion relative to the body cancels forward travel.
+function checkWalk(id,rig,skin,scene){
+  if(!rig.stride)return;
+  // The rig's stride is in bind-pose units. Subdivision can extend a
+  // curved hoof or ear past the limits of that original bounding box.
+  const {min,max}=skin.boundingBox,H=max.y-min.y;
+  const {position:p,skinIndex:j,skinWeight:w}=skin.geometry.attributes;
+  const feet=skin.skeleton.bones.filter(b=>b.name.endsWith(' foot'));
+  assert.equal(feet.length,4,id);
+  for(const foot of feet){
+    const slot=skin.skeleton.bones.indexOf(foot),contact=[];
+    for(let i=0;i<p.count;i++){
+      if(p.getY(i)>min.y+.035*H)continue;
+      for(let k=4*i;k<4*i+4;k++)if(j.array[k]===slot&&w.array[k]>.99)contact.push(i);
+    }
+    assert.ok(contact.length>=4,id+' missing sole on '+foot.name);
+    const offset=(foot.name.startsWith('fore')?.76:0)+(foot.name.includes(' left')?.5:0);
+    const i=contact.reduce((a,b)=>p.getY(a)<p.getY(b)?a:b);
+    let stance,lift=0;
+    for(let frame=0;frame<48;frame++){
+      const phase=frame/48;
+      rig.update((phase+2-offset)*rig.period,1);
+      scene.updateMatrixWorld(true);
+      skin.getVertexPosition(i,point);
+      if(phase<.60){
+        stance??=point.z;
+        const drift=Math.abs((point.z-stance)/H+phase*rig.stride);
+        assert.ok(drift<.00002,id+' '+foot.name+' slide '+drift);
+        assert.ok(Math.abs(point.y-p.getY(i))/H<.00002,id+' planting '+foot.name);
+      }
+      lift=Math.max(lift,(point.y-p.getY(i))/H);
+    }
+    assert.ok(lift>.025,id+' recovery '+foot.name);
+  }
+}
 for(const id of roster){
   const file=animalFile(id);
   const bytes=await readFile(localModels.has(id)?new URL('../'+file,import.meta.url):join(process.argv[2],file));
@@ -45,6 +105,10 @@ for(const id of roster){
       assert.ok(Math.abs(sum-1)<1e-5,id+' weights '+sum);
     }
     o.geometry.computeBoundingBox();
+    if(!o.userData.strands){
+      checkLandmarks(id,o);
+      checkWalk(id,rig,o,scene);
+    }
     const {min,max}=o.geometry.boundingBox,height=max.y-min.y;
     const feet=[];
     for(let i=0;i<position.count;i++)if(position.getY(i)<min.y+.01*height)feet.push(i);
@@ -61,6 +125,17 @@ for(const id of roster){
         drift=Math.max(drift,Math.abs(point.y-position.getY(i))/height);
       }
     }
+    // Replaying the same frame must not inherit the last ear or tail
+    // angle from the previous playback.
+    const pose=s=>{
+      rig.update(4.17,0,s,'sunrise');
+      scene.updateMatrixWorld(true);
+      return o.skeleton.bones.flatMap(b=>b.matrixWorld.elements);
+    };
+    const rest=pose(-1),turn=pose(3.12);
+    pose(3.85);
+    assert.deepEqual(pose(-1),rest,id+' did not return to rest');
+    assert.deepEqual(pose(3.12),turn,id+' replay changed pose');
   }
   const unused=skins[0].skeleton.bones.filter((_,i)=>!used.has(i));
   assert.deepEqual(unused.map(b=>b.name),[],id+' unused joints');

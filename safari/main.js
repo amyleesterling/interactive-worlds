@@ -14,7 +14,7 @@ import {createDrive,warthogRun} from './drive.js';
 import {createControls} from './controls.js';
 import {drawMap} from './map.js';
 import {tourAudio} from './tour-audio.js?v=days1';
-import {fieldGuide} from './guide.js?v=days1';
+import {fieldGuide} from './guide.js?v=portraits3';
 
 const $=id=>document.getElementById(id);
 const {clamp}=T.MathUtils;
@@ -91,11 +91,19 @@ const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
     label:pending?species[pending.id].name:'',warning:stats.warning,near:stats.closest?species[stats.closest.id].name:'',range:stats.range,position:stats})
 });
 const count=n=>String(n).padStart(2,'0');
+// Reflow can raise the controls when a name or field note wraps. Read
+// their actual position on layout changes, never in the render loop.
+let noteTop=1;
+function measureNote(){
+  noteTop=focused&&!galleryPreview&&!$('visit').hidden?
+    $('replay').getBoundingClientRect().top/innerHeight:1;
+}
 function resize(){
   if(renderer.xr.isPresenting)return;
   camera.aspect=innerWidth/innerHeight;
   renderer.setSize(innerWidth,innerHeight,false);
   updateFov();
+  measureNote();
 }
 function updateFov(){
   const fov=clamp(49/Math.min(1,camera.aspect**.48),49,71);
@@ -227,6 +235,7 @@ function refresh(){
   $('credit').textContent=item.latin+' ↗';
   $('credit').href=item.source;
   $('credit').title='Read the source for this observation';
+  measureNote();
   xr.card(item,position,focused,audio);
 }
 function study(){
@@ -500,21 +509,32 @@ function encounter(dt,vr,axes){
     // The long axis of a beetle or termite can exceed four standing heights.
     const width=elephant ? .628 : narrow&&wideSubject ? .838 :
       insect||current.id==='red-billed-oxpecker' ? .681 : .75;
-    const ceiling=narrow ? .38 : current.id==='vervet-monkey' ? .483 :
+    const ceiling=narrow ? .38 : current.id==='vervet-monkey'||current.id==='olive-baboon' ? .483 :
       current.id==='african-buffalo' ? .506 : current.id==='aardvark' ? .528 : .554;
     const aspect=Math.min(2.02,camera.aspect);
     const spanLimit=insect&&!narrow?(winged?1.02:1.1):Infinity;
     const heightLimit=landscapePhone?Math.min(.466,ceiling):ceiling;
     const lengthLimit=landscapePhone?Math.min(camera.aspect*.403,1.02):Math.min(aspect*width,spanLimit);
-    const factor=vr?room/span:room*Math.min(heightLimit/height,lengthLimit/span)*zoom;
+    // Reserve the lower edge of each silhouette, including wings and
+    // long insect legs. Raise the view first, then fit any extra height.
+    const footprint=Math.min(heightLimit,lengthLimit*height/span);
+    const reach=winged?.343:current.id==='lamarcks-dung-beetle'?.347:
+      current.id==='mound-building-termite'?.305:0;
+    const lower=Math.max(.599*footprint,reach*lengthLimit);
+    const base=narrow?.109:.068;
+    const bottom=noteTop-.019;
+    const rise=clamp(.5-(noteTop+.095)*.5,base,.184);
+    const lift=landscapePhone?.022:clamp(.5+lower-bottom,base,rise);
+    const contain=landscapePhone?1:clamp((bottom-.5+lift)/lower,.48,1);
+    const factor=vr?room/span:room*footprint/height*zoom*contain;
     parent.scale.setScalar(current.id==='cape-porcupine'&&!narrow?factor*.82:factor);
     display.position.y=-height*.5;
     // The lifted trunk and leaves extend well past the standing silhouette.
     display.position.z=pool.position.z=elephant?-height*(narrow?.316:.218):0;
     // On landscape phones, keep the hooves clear of Photo and Replay by
     // placing the subject beside its field note. Zoom recentres the view.
-    const side=landscapePhone ? .203*room*camera.aspect*(1-T.MathUtils.smoothstep(zoom,1,1.85)) : 0;
-    const up=vr ? .05 : room*(narrow ? .109 : landscapePhone ? .022 : .068);
+    const side=landscapePhone ? .226*room*camera.aspect*(1-T.MathUtils.smoothstep(zoom,1,1.85)) : 0;
+    const up=vr ? .05 : room*lift;
     parent.position.set(side,eye+up,-2.25*closeupLens(vr));
     parent.rotation.set(roll,spin,0,'XYZ');
     if(current.id==='common-warthog'){

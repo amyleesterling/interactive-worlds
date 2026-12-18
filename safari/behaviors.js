@@ -34,6 +34,7 @@ export function gesture(id,t,walk,{wings,neck,head,upperNeck,tail,tip,ears,trunk
   if(upperNeck){
     upperNeck.rotation.x=.045*sin(t*1.32-.73);
     upperNeck.rotation.y=.08*sin(.83*t-.5);
+    upperNeck.rotation.z=0;
   }
   if(wings){
     for(let i=0;i<2;i++){

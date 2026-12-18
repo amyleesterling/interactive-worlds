@@ -74,6 +74,60 @@ export function bindCoat(skin,hair,name){
   return layer;
 }
 
+// Keep the markings continuous from the hide to the ends of the hairs.
+// Tail base, shoulder, cheek, front of brow and length multiplier.
+const coats={
+  'bat-eared-fox':[.47,.11,.405,.528,1],
+  'spotted-hyena':[.56,.11,.405,.60,1],
+  'banded-mongoose':[.73,.79,1.443,1.607,1.85],
+  'olive-baboon':[.502,.04,.48,.562,1.31],
+  'vervet-monkey':[.61,.549,1.05,1.19,1.42]
+};
+export function shortCoat(skin,id,xyz,H){
+  if(!coats[id])return;
+  const [base,shoulder,cheek,brow,scale]=coats[id];
+  const fox=id==='bat-eared-fox',rand=randomStream(fox?3761:59924);
+  const hyena=id==='spotted-hyena',baboon=id==='olive-baboon';
+  const hair=new Hair(),{position:p,normal:n,uv}=skin.geometry.attributes;
+  const {abs,cos,sin,PI}=Math,{smoothstep:ss}=T.MathUtils;
+  const tint=new T.Color();
+  for(let i=0;i<xyz.length;i++){
+    const [x,y,z]=xyz[i];
+    const temple=baboon&&y>.797&&z>.533&&z<.653&&abs(x)>.067;
+    if(y<.09||!temple&&y>(baboon?.62:.75)&&z>brow)continue;
+    const a=n.getX(i),b=n.getY(i),c=n.getZ(i);
+    const tail=ss(-z,base,base+(fox?.108:.132));
+    const ear=fox||hyena?ss(y,fox?.824:.783,fox?.876:.842)*ss(abs(x),fox?.07:.106,fox?.12:.17):0;
+    const crest=hyena?ss(y,.669,.799)*(1-ss(z,.325,.554))*
+      (1-ss(abs(x),.014,.074))*ss(z,-.42,.183)*ss(b,.29,.8):0;
+    const neck=ss(z,shoulder,shoulder+.213)*(1-ss(z,cheek,cheek+.145))*ss(y,.42,.625);
+    const body=ss(y,.28,.42)*(1-ss(y,.685,.892));
+    const mantle=temple?.66:baboon?ss(z,-.207,.179)*(1-ss(z,.439,.57))*ss(y,.32,.65):0;
+    if(ear>.31&&c>.62)continue;
+    const size=(.004+.012*body+.015*neck+.047*crest+(fox||hyena?.025:.012)*tail+.033*mantle)*scale*(1-.58*ear);
+    const count=Math.round(.4+rand()+2.3*body+3*neck+31*crest+3*tail+5*mantle);
+    for(let j=0;j<count;j++){
+      const angle=rand()*PI*2, spread=H*(.002+size*.084)*rand();
+      const f=H*size*(.48+.78*rand());
+      const shade=(.85+.59*rand())*(1-.46*crest-.31*tail);
+      tint.setScalar(shade);
+      hair.strand(p.getX(i)+spread*cos(angle),p.getY(i)+spread*sin(angle),p.getZ(i)+spread*(rand()-.5),
+        f*(a*.41+.36*(rand()-.5)),
+        f*(b*.47-.53+.39*body+.68*crest-.29*tail-.55*mantle+.31*(rand()-.5)),
+        f*(c*.37-.62-.13*body+.18*mantle+.32*(rand()-.5)),
+        H*(.00043+.00067*rand())*scale,tint,1.06,rand()*PI,i);
+    }
+  }
+  const coat=bindCoat(skin,hair,id+' coat');
+  const coords=new Float32Array(2*hair.roots.length);
+  for(let i=0;i<hair.roots.length;i++){
+    coords[i*2]=uv.getX(hair.roots[i]);
+    coords[i*2+1]=uv.getY(hair.roots[i]);
+  }
+  coat.geometry.setAttribute('uv',new T.BufferAttribute(coords,2));
+  coat.material.map=skin.material.map;
+}
+
 // Lift the guard hairs off the low-poly undercoat. The long manes are
 // combed by position, with a slight wave and a mix of warm and dark tips.
 export function guardHairs(skin,id,xyz,H,high){
