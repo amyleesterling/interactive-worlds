@@ -15,6 +15,7 @@ import {createControls} from './controls.js';
 import {drawMap} from './map.js';
 import {tourAudio} from './tour-audio.js?v=days1';
 import {fieldGuide} from './guide.js?v=portraits3';
+import {closing} from './closing.js';
 
 const $=id=>document.getElementById(id);
 const {clamp}=T.MathUtils;
@@ -46,6 +47,24 @@ let day=galleryPreview?'sunrise':readDay();
 const notebook=fieldGuide(select,sound,()=>day);
 const journal=notebook.journal;
 let cue=-1,welcomePlayed=false,snap=false,autoPhoto=false,waitingForNote=false;
+let overlay=$('cinema').open,finishInVR=false;
+function pauseForTitle(active){
+  overlay=active;
+  if(active){
+    parkNow();
+    if(!audio)sound.stop();
+  }
+  sound.pause(active||frozen||menu);
+}
+const showEnding=closing(notebook,motion,pauseForTitle);
+function endSafari(){
+  if(renderer.xr.isPresenting){
+    finishInVR=true;
+    renderer.xr.getSession().end().catch(()=>{finishInVR=false;});
+  }else showEnding();
+}
+$('finish').onclick=endSafari;
+document.addEventListener('safari-film',e=>pauseForTitle(e.detail));
 let noticeTimer;
 function notice(text){
   clearTimeout(noticeTimer);
@@ -75,7 +94,7 @@ const guide=$('book');
 // Resume at the current animal once the visitor returns to the drive.
 function resumeIntro(){
   if(welcomePlayed&&cue<0&&exploring&&!manual&&!loading&&!road.driving&&
-     !guide.open&&!document.hidden&&!menu&&sound.elapsed('welcome')===null)speak();
+     !guide.open&&!document.hidden&&!overlay&&!menu&&sound.elapsed('welcome')===null)speak();
 }
 guide.addEventListener('close',resumeIntro);
 document.addEventListener('visibilitychange',resumeIntro);
@@ -85,7 +104,7 @@ const xr=headset(renderer,scene,seat,camera,change,study,toggleSound,resize,{
   onDenied(){if(!audio)sound.set(false);},
   onMenu(open){menu=open;sound.pause(frozen||menu);releaseInputs();if(manual)road.brake();},
   day:()=>day,chooseDay,days:times,seen:journal.seen,photos:journal.photos,
-  replay:replay,photo:takePhoto,
+  replay:replay,photo:takePhoto,finish:endSafari,
   nearby:road.nearby,
   getTrip:()=>({driving:road.driving,manual,speed:stats.speed||0,distance:stats.distance||0,
     label:pending?species[pending.id].name:'',warning:stats.warning,near:stats.closest?species[stats.closest.id].name:'',range:stats.range,position:stats})
@@ -151,7 +170,7 @@ function center(){
 
 let choseSound=false;
 function speak(introduce=false){
-  if(galleryPreview||guide.open||!current||road.driving)return;
+  if(galleryPreview||guide.open||overlay||!current||road.driving)return;
   if(introduce&&audio&&!welcomePlayed){
     welcomePlayed=true;
     cue=-1;
@@ -197,7 +216,7 @@ $('fullscreen').onclick=async()=>{
 };
 function setPause(value){
   frozen=value;
-  sound.pause(frozen||menu);
+  sound.pause(frozen||menu||overlay);
   if(value && manual){releaseInputs();road.brake();}
   $('pause').setAttribute('aria-pressed',value);
   $('pause').title=value?'Resume':'Pause';
@@ -215,6 +234,8 @@ function refresh(){
   const trip=road.driving || manual;
   $('explore').disabled=!current;
   $('intro').hidden=exploring;
+  $('brand').hidden=exploring;
+  $('finish').hidden=!exploring||galleryPreview;
   $('visit').hidden=!exploring||trip;
   $('hint').hidden=exploring;
   $('time-menu').hidden=!exploring;
@@ -226,6 +247,10 @@ function refresh(){
   $('inspect').querySelector('span').textContent=focused?'Jeep view':'Close-up';
   $('inspect').setAttribute('aria-label',focused?'Jeep view':'Close-up');
   $('manual').hidden=focused;
+  const lastStop=position===roster.length-1;
+  $('next').firstChild.textContent=lastStop?'Finish':'Next';
+  $('next').setAttribute('aria-label',lastStop?'Finish safari':'Next animal');
+  $('next').title=lastStop?'End safari':'Drive to next animal';
   if(!current)return;
   const item=species[current.id];
   const label=focused?(current.height<.5?'Magnified':'Close-up'):'Field note';
@@ -257,6 +282,9 @@ $('begin').onclick=()=>{
 if(galleryPreview){document.head.insertAdjacentHTML('beforeend','<style>header,main,#hint,#status{visibility:hidden!important}</style>');exploring=true;setPause(false);}
 function change(delta){
   if(delta===1 && manual){autoDrive();return;}
+  if(delta===1&&position===roster.length-1&&exploring&&!road.driving&&!loading&&!galleryPreview){
+    endSafari();return;
+  }
   select(requested+delta);
 }
 function arrived(model,portraitLink=false){
@@ -403,6 +431,10 @@ renderer.xr.addEventListener('sessionend',()=>{
   if(road.driving)setPause(true);
   if(manual)road.brake();
   center();refresh();
+  if(finishInVR){
+    finishInVR=false;
+    showEnding();
+  }
 });
 
 const hit=new T.Raycaster(), pointers=new Map();
@@ -443,7 +475,7 @@ canvas.onpointerup=e=>{
 };
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001));};
 addEventListener('keydown',e=>{
-  if(guide.open||renderer.xr.isPresenting||e.target.tagName==='SELECT')return;
+  if(guide.open||overlay||renderer.xr.isPresenting||e.target.matches('select,input,textarea'))return;
   if(e.repeat && arrows[e.key]){e.preventDefault();return;}
   if(manual && e.code==='Space'){e.preventDefault();parkNow();return;}
   const id=keys[e.key.toLowerCase()]||(manual&&arrows[e.key]);
@@ -459,7 +491,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp')scale(1.1);
   else if(e.key==='ArrowDown')scale(1/1.1);
   else if(e.key==='Home')center();
-  else if(e.key==='Escape'){if(focused)study();else if(road.driving)pause();else{exploring=false;select(0,true);}}
+  else if(e.key==='Escape'){if(focused)study();else if(road.driving)pause();else if(exploring)endSafari();}
   else if(e.key.toLowerCase()==='g')$('guide').click();
   else if(e.key.toLowerCase()==='p'&&!e.ctrlKey&&!e.metaKey)takePhoto();
   else if(e.key.toLowerCase()==='c')study();
@@ -567,7 +599,7 @@ let inView=true;
 new IntersectionObserver(([entry])=>inView=entry.isIntersecting).observe(canvas);
 renderer.setAnimationLoop((now,frame)=>{
   const vr=renderer.xr.isPresenting;
-  if(!vr&&(!inView||document.hidden))return;
+  if(!vr&&(!inView||document.hidden||overlay))return;
   const delta=clamp((now-last)*.001,0,.0625);
   last=now;
   let axes={steering:0,throttle:0};

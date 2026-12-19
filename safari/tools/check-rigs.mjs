@@ -1,11 +1,10 @@
-// node safari/tools/check-rigs.mjs /path/to/the-animal-game/public/models
+// node safari/tools/check-rigs.mjs
 import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {Vector3} from '../../vendor/three.module.min.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {rigAnimal} from '../motion.js';
-import {roster,animalFile,localModels} from '../roster.js';
+import {roster,animalFile} from '../roster.js';
 import {encounterDetail} from '../detail.js';
 import {warthogRun} from '../drive.js';
 
@@ -79,7 +78,7 @@ function checkWalk(id,rig,skin,scene){
 }
 for(const id of roster){
   const file=animalFile(id);
-  const bytes=await readFile(localModels.has(id)?new URL('../'+file,import.meta.url):join(process.argv[2],file));
+  const bytes=await readFile(new URL('../'+file,import.meta.url));
   const {scene}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
   const rig=rigAnimal(scene,id),skins=[];
   scene.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);});

@@ -1,4 +1,5 @@
 import {safariNature} from './safari-nature.js';
+import {media} from './media.js';
 import {spokenLine} from './lines.js';
 import {breaks,withSound} from './sound-cues.js';
 import {recordings} from './recordings.js';
@@ -19,7 +20,7 @@ export function tourAudio(button,preview){
     if(music)music.gain.setTargetAtTime(on ? .052 : scoreLevel,ctx.currentTime,on ? .08 : .48);
   }
   async function decode(path,signal){
-    const response=await fetch(new URL('./assets/'+path,import.meta.url),{signal});
+    const response=await fetch(media(path),{signal});
     if(!response.ok)throw Error('Audio unavailable');
     return ctx.decodeAudioData(await response.arrayBuffer());
   }
@@ -141,7 +142,7 @@ export function tourAudio(button,preview){
   }
   function timeOfDay(value){day=value;return nature?.timeOfDay(day);}
   function elapsed(id){
-    return playhead?.id===id ? ctx.currentTime-playhead.start : null;
+    return ctx&&playhead&&playhead.id===id ? ctx.currentTime-playhead.start : null;
   }
   return {set,narrate,stop,unlock,setSession,timeOfDay,elapsed,pause,
     position:(x,z,heading)=>nature?.position(x,z,heading)};

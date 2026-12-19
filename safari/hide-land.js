@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 import {loadModel} from './cats.js?v=paws1';
+import {media} from './media.js';
 
 const {sin,cos}=Math;
 const {smoothstep,lerp}=T.MathUtils;
@@ -34,7 +35,7 @@ export async function hideLand(scene,landscape){
    const m=boulder.clone();m.position.set(x,y,z);m.scale.setScalar(s);m.rotation.y=a;group.add(m);
  }
  const maps=['diff','nor_gl'].map(name=>{
-   const texture=new T.TextureLoader().load('assets/hide/bark_'+name+'.webp');
+   const texture=new T.TextureLoader().load(media('hide/bark_'+name+'.webp').href);
    texture.wrapS=texture.wrapT=T.RepeatWrapping;
    return texture;
  });

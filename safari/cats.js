@@ -1,4 +1,5 @@
 import {footholds} from './footholds.js';
+import {media} from './media.js';
 import * as T from '../vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -6,7 +7,7 @@ const {sin,cos,atan2,hypot,PI,acos}=Math;
 const {clamp,smoothstep}=T.MathUtils;
 const tau=2*PI;
 const loader=new GLTFLoader();
-export const loadModel=name=>loader.loadAsync('assets/hide/'+name+'.glb').then(g=>g.scene);
+export const loadModel=name=>loader.loadAsync(media('hide/'+name+'.glb').href).then(g=>g.scene);
 
 // The GLB contains a separate skeleton root and skinned surface. Each cub
 // needs its own bone palette, but the buffers and coat are shared.

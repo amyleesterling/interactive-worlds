@@ -2,6 +2,13 @@
 
 Start with [Cheetahs & Cubs](https://interactive-worlds-two.vercel.app/safari/hide.html) and [Safari](https://interactive-worlds-two.vercel.app/safari/). Keep this work separate from the dinosaur tour. Aim for natural proportions, grounded motion and unobstructed views in desktop browsers, on phones and in WebXR.
 
+## Soph & Coco
+
+- The public [drive](https://sophandcoco.com/safari/) and [captioned film](https://sophandcoco.com/safari/?film=1) have separate links. Both use the same page. Opening a film link skips the Three.js import until the viewer leaves the player. Animal links such as [the lion at sunrise](https://sophandcoco.com/safari/?view=closeup&time=sunrise#lion) open directly on the encounter.
+- The sunrise logo is in `assets/safari.svg` and `assets/elephant.svg`. The sunset illustration in `horizon.js` is shared with the film. The exit pauses the tour and returns to the same animal or journal. Keep reduced motion, the film captions and all three copy buttons working.
+- This checkout includes all 35 animal files. The regular build uses the relative paths in `media.js`. The public site uses the static `soph-coco-safari-media` project on Vercel. Its root is `safari`, its output is `assets`, and it requires no install, build or keys. Deploy from the reviewed commit if any media files change. Verify CORS, film seeking and the recording and model URLs before releasing the page.
+- From this repository run `node safari/tools/export-soph.mjs ../first-grade-reading-game` with the path to a clean Soph & Coco checkout. It writes the 62 public runtime files into `safari/` and the allowlist into `tools/safari-files.js`. Check that only the intended files changed. Stage the new files before running the site's `npm test` because its Pages manifest reads the Git index. The site's publish workflow handles the live release.
+
 ## Cheetah hide
 
 The hide has its own two glTF skins, each with 25 bones. The cubs share one juvenile geometry and mantle texture but have independent poses and paths. The adult and juvenile are both adaptations of [Amy's Meshy cheetah](https://amyleesterling.github.io/the-animal-game/models/test-animals/cheetah.glb). They are illustrative, without motion capture. To rebuild both GLBs from the original file, install numpy, scipy and Pillow, then run `python tools/fit_family.py /path/to/cheetah.glb` from this directory. The Safari jeep still uses the collection's original animal and shared runtime rig.
@@ -38,7 +45,7 @@ link.href = sheet.toDataURL("image/webp", .925)
 link.click()
 ```
 
-- To audit weights, joint coverage, stationary contacts, rigid bill tips and horns, finite transforms and consistent poses on replay, run `node safari/tools/check-rigs.mjs /path/to/the-animal-game/public/models` from the repository root. Also run `node --test tests/safari*.mjs tests/cheetahs.mjs tests/throttle.mjs`. Check the monitor tongue, porcupine's whiskers, elephant trunk, giraffe and bird necks in motion. The motions are illustrative. Thirteen species have walk cycles, including the banded mongoose, olive baboon and vervet monkey.
+- To audit weights, joint coverage, stationary contacts, rigid bill tips and horns, finite transforms and consistent poses on replay, run `node safari/tools/check-rigs.mjs` from the repository root. Also run `node --test tests/safari*.mjs tests/cheetahs.mjs tests/throttle.mjs`. Check the monitor tongue, porcupine's whiskers, elephant trunk, giraffe and bird necks in motion. The motions are illustrative. Thirteen species have walk cycles, including the banded mongoose, olive baboon and vervet monkey.
 - Start safari, Free drive, Enter VR and field guide playback share one audio context. Keep gallery previews silent. The welcome and 35 notes use Chima, the selected Nigerian English narrator. The device requests South African English as a fallback if a recording fails to load. `lines.js` changes the moth pronunciation for speech only.
 - `encounters.js` uses elapsed playback time. Check replay, pause, mute and motion with sound off. The hornbill and porcupine cues in `sound-cues.js` insert synthesized effects between phrases. If a recording changes, recheck the splice times and the matching gestures. Check the second lion's yawn in the jeep and the raised warthog tail in both views.
 - Choose all three times of day on the home screen, during a drive, in close-up and in the headset. Sky, terrain, lights and nature stems should transition together. Check wind, butterflies, flocks, dust and distant herds while moving.

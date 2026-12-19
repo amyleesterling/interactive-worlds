@@ -1,26 +1,23 @@
 import {encounterDetail} from './detail.js';
 import * as T from '../vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {animalFile,localModels} from './roster.js';
+import {media} from './media.js';
 import {species} from './species.js';
 import {rigAnimal} from './motion.js';
 import {ground} from './ground.js';
 
-const main='https://amyleesterling.github.io/the-animal-game/models/';
-const backup='https://raw.githubusercontent.com/amyleesterling/the-animal-game/bf658e85ca4287780415f7618c3e171666f4af13/public/models/';
 const loader=new GLTFLoader();
 const library=new Map(), users=new Map();
 function load(id) {
   if(!library.has(id)){
     const task=(async()=>{
-      const file=animalFile(id);
-      const paths=localModels.has(id)?[new URL('./',import.meta.url).href]:[main,backup];
-      for(const prefix of paths){
-        try {
-          const r=await fetch(prefix+file,{signal:AbortSignal.timeout(18000)});
-          if(!r.ok)throw Error(r.status);
-          return (await loader.parseAsync(await r.arrayBuffer(),'')).scene;
-        } catch (e) { if(prefix===paths.at(-1)){library.delete(id);throw e;} }
+      try {
+        const r=await fetch(media('models/'+id+'.glb'),{signal:AbortSignal.timeout(25000)});
+        if(!r.ok)throw Error(r.status);
+        return (await loader.parseAsync(await r.arrayBuffer(),'')).scene;
+      } catch (error) {
+        library.delete(id);
+        throw error;
       }
     })();
     library.set(id,task);

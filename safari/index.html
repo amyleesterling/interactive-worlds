@@ -3,23 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#152f32">
-  <title>Safari · Other Lives</title>
-  <meta property="og:image" content="https://interactive-worlds-two.vercel.app/safari/assets/preview.jpg">
-  <meta name="description" content="Take a 3D safari at sunrise, midday or sunset. Meet 35 animals, hear Chima’s field notes and keep a personal photo journal.">
-  <link rel="icon" href="data:,">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#103936">
+  <title>Safari · Soph &amp; Coco</title>
+  <meta name="description" content="Explore the African savanna in 3D. Meet 35 animals, hear Chima’s field notes and keep a photo journal. Play on your phone, computer or VR headset.">
+  <link rel="canonical" href="https://sophandcoco.com/safari/">
+  <meta property="og:url" content="https://sophandcoco.com/safari/">
+  <meta property="og:title" content="Safari · Soph &amp; Coco">
+  <meta property="og:site_name" content="Soph &amp; Coco">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Can you spot a warthog’s signal or hear a porcupine rattle? Meet 35 animals on a 3D safari, with or without a VR headset.">
+  <meta property="og:image" content="https://sophandcoco.com/safari/assets/cover.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Safari by Soph &amp; Coco. Two elephants and a calf walk past a waterhole at sunrise.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Safari · Soph &amp; Coco">
+  <meta name="twitter:description" content="Explore the savanna in 3D. Meet 35 animals and take your own photos on the way.">
+  <meta name="twitter:image" content="https://sophandcoco.com/safari/assets/cover.jpg">
+  <link rel="icon" href="assets/elephant.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/touch.png">
+  <link rel="preload" href="assets/safari.svg" as="image">
   <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="preload" href="assets/guide.webp" as="image" fetchpriority="low">
   <link rel="stylesheet" href="style.css?v=portraits3">
   <link rel="stylesheet" href="driver.css?v=dawn3">
   <link rel="stylesheet" href="journal.css?v=days1">
-  <script type="module" src="main.js?v=portraits3"></script>
+  <link rel="stylesheet" href="titles.css?v=1">
+  <script src="opening.js?v=1" defer></script>
 </head>
 <body>
   <canvas id="scene" tabindex="0" aria-label="Safari. Drag to look around. Use left and right arrows to switch animals. Pinch or scroll to zoom."></canvas>
   <div id="veil"></div>
   <header>
-    <a id="brand" href="./" title="Return to Safari"><svg viewBox="0 0 52 40"><path d="M1 7Q20 8 27 21Q32 7 51 3Q34 13 28 33Q20 17 1 7Z" fill="currentColor" stroke="none"/><path d="M5 17Q17 20 23 30M37 21L46 13"/></svg>Other Lives</a>
+    <a id="brand" href="https://sophandcoco.com/" aria-label="Back to Soph and Coco">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m6-7-7 7 7 7"/></svg>Soph &amp; Coco
+    </a>
+    <button id="finish" hidden aria-label="End safari" title="End safari" aria-haspopup="dialog">
+      <img src="assets/elephant.svg" alt="" width="30" height="30">
+      <span>End safari</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    </button>
     <nav>
       <label id="time-menu" hidden>
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
@@ -33,15 +58,24 @@
   </header>
   <main>
     <section id="intro">
-      <div class="tag">African savannas</div>
-      <h1>Safari</h1>
-      <p>Meet 35 species on a guided drive.</p>
+      <h1 aria-label="Safari">
+        <img class="logotype" src="assets/safari.svg" alt="Safari" width="570" height="150">
+        <span class="rising" aria-hidden="true"><img src="assets/elephant.svg" alt=""></span>
+      </h1>
+      <p>Meet 35 animals on a guided drive.</p>
       <div id="times" role="group" aria-label="Choose the time of day">
         <button data-time="sunrise" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 8V1M9 4l3-3 3 3M3 10l2 2m14 0 2-2"/></svg>Sunrise</button>
         <button data-time="midday" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Midday</button>
         <button data-time="sunset" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 8V1M9 5l3 3 3-3M3 10l2 2m14 0 2-2"/></svg>Sunset</button>
       </div>
       <div class="launch"><button class="light" id="begin"><svg viewBox="0 0 24 24"><path d="M6 4L20 12L6 20Z" fill="currentColor"/></svg>Start safari</button><button id="explore" disabled>Free drive</button></div>
+      <div class="share-row">
+        <button id="watch" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>
+          Watch film <span>0:48</span>
+        </button>
+        <button data-copy="home" title="Copy Safari link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M8 9 5 12a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg><span>Copy link</span></button>
+      </div>
     </section>
     <section id="visit" hidden>
       <div class="entry">
@@ -82,6 +116,37 @@
     </section>
   </main>
   <div id="hint">Drag to look around</div>
+  <dialog id="cinema" aria-label="Safari short film">
+    <div class="cinema-bar">
+      <img src="assets/safari.svg" alt="Safari" width="133" height="35">
+      <button id="close-film" autofocus><span>Close film</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <video id="film" data-src="assets/safari.mp4" preload="none" playsinline controls crossorigin="anonymous" poster="assets/cover.jpg" aria-label="Safari. A 48-second film narrated by Chima.">
+      <track kind="captions" label="English" srclang="en" src="safari.vtt">
+    </video>
+    <div class="film-actions">
+      <button class="light" id="film-go">Start safari</button>
+      <button data-copy="film"><span>Copy film link</span></button>
+    </div>
+    <p class="share-status" role="status"></p>
+  </dialog>
+  <dialog id="farewell" aria-label="End of your safari">
+    <canvas id="horizon" aria-hidden="true"></canvas>
+    <div class="closing">
+      <img class="closing-logo" src="assets/safari.svg" alt="Safari" width="570" height="150">
+      <p id="summary"></p>
+      <div class="closing-actions">
+        <a id="again" class="light" href="./" autofocus>Back to start</a>
+        <button id="continue">Keep exploring</button>
+      </div>
+      <div class="end-links">
+        <button id="memories">My sightings</button>
+        <button data-copy="end"><span>Copy link</span></button>
+        <a href="https://sophandcoco.com/">Soph &amp; Coco ↗</a>
+      </div>
+      <p class="share-status" role="status"></p>
+    </div>
+  </dialog>
   <div id="status" role="status">Loading the savanna…</div>
   <div id="notice" role="status" hidden></div>
   <dialog id="book" aria-labelledby="heading">
@@ -116,7 +181,7 @@
       <p id="journal-hint" hidden></p>
       <div id="guide-results" role="status"><span></span><button id="guide-all">Show all</button></div>
       <div id="grid"></div>
-      <footer><span id="guide-saved"></span> This fictional landscape brings together animals from different parts of Africa. Scenery and models were made with AI. Scale and motion are approximate. <a href="credits.html" target="_blank" rel="noopener">Credits</a> · <a href="hide.html">Cheetah hide</a> · <a href="../inventory/">Specimen index</a></footer>
+      <footer><span id="guide-saved"></span> This fictional landscape brings together animals from different parts of Africa. Scenery and models were made with AI. Scale and motion are approximate. <a href="credits.html" target="_blank" rel="noopener">Credits</a> · <a href="hide.html">Cheetah hide</a></footer>
     </div>
     <template id="guide-page">
       <article>
@@ -155,29 +220,6 @@
       <a id="download" download>Save photo to device ↓</a>
     </div>
   </dialog>
-  <noscript>Enable JavaScript to start the 3D safari.</noscript>
-  <script>
-    // Remember an early tap while the browser downloads the 3D modules.
-    (() => {
-      const button = document.getElementById('begin');
-      const contents = Array.from(button.childNodes);
-      function waitForScene() {
-        button.disabled = true;
-        button.textContent = 'Loading…';
-      }
-      button.onclick = waitForScene;
-      document.addEventListener('DOMContentLoaded', () => {
-        const tapped = button.disabled;
-        button.disabled = false;
-        if (button.onclick === waitForScene) {
-          button.textContent = 'Reload scene';
-          button.onclick = () => location.reload();
-        } else if (tapped) {
-          button.replaceChildren(...contents);
-          button.click();
-        }
-      }, {once:true});
-    })();
-  </script>
+  <noscript><p>Turn on JavaScript to take the 3D drive, or <a href="assets/safari.mp4">watch the film</a>.</p></noscript>
 </body>
 </html>

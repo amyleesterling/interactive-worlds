@@ -13,7 +13,7 @@ test('Paws plant through all four paths, including the pivots on the rock and fo
   globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
   globalThis.ProgressEvent=class{ constructor(_,fields){Object.assign(this,fields)} };
   t.mock.method(GLTFLoader.prototype,'loadAsync',async function(src){
-    const data=await readFile(new URL('../safari/'+src,import.meta.url));
+    const data=await readFile(new URL(src,new URL('../safari/',import.meta.url)));
     return this.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
   });
   const group=new Group(),family=await loadCats(group);

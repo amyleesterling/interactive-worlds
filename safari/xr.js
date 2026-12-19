@@ -126,7 +126,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     button('prev','‹  Previous',24,107,235,92);
     button('notes','Notes',272,107,229,92);
     button('guide','Journal',514,107,303,92,true);
-    button('next','Next  ›',830,107,246,92);
+    button('next',number===roster.length-1&&!manualDrive&&!tripLabel?'Finish':'Next  ›',830,107,246,92);
   }
   function notes(){
     photo(number,28,32,246);
@@ -134,6 +134,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
     label(mode+'    '+count(number+1)+' / '+roster.length,304,55,'bold 30px sans-serif',mint,666);
     label(item.name,300,129,'58px Georgia, serif',white,735);
     label(item.latin,303,196,'italic 37px Georgia, serif',mint,814);
+    button('finish','End safari',908,26,268,90);
     button('dash','Hide notes',1201,26,322,90);
     if(!tripLabel){
       button('replay','Replay',1064,140,222,90);
@@ -161,7 +162,7 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
       button('pause',paused()?'Resume':'Pause',758,444,211,104);
       button('guide','Journal',984,444,285,104);
     }
-    button('next','Next  ›',1284,444,239,104);
+    button('next',number===roster.length-1&&!manualDrive&&!tripLabel?'Finish':'Next  ›',1284,444,239,104);
   }
   function fieldGuide(){
     const list=animals(),max=Math.max(1,Math.ceil(list.length/perPage));
@@ -236,7 +237,9 @@ export function headset(renderer,scene,seat,camera,change,study,toggleSound,resi
   function activate(gaze){
     const key=controllerPick??gaze;
     if(!key || !mount.visible || blocked() || !buttons.some(b=>b.key===key))return;
-    if(key==='guide'){
+    if(key==='finish'){
+      options.finish?.();
+    }else if(key==='guide'){
       collection=false;
       page=Math.floor(number/perPage);
       returnTo=view.id;

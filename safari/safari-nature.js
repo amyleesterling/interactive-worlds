@@ -1,4 +1,5 @@
 import {pool} from './trees.js';
+import {media} from './media.js';
 
 // South African sunrise. See credits.html for field sources.
 // Called once from the tour's first sound gesture. No timer or additional context.
@@ -21,7 +22,7 @@ export function safariNature(ctx, destination = ctx.destination) {
   if (bearing) shore.connect(bearing).connect(mix);
   else shore.connect(mix);
   async function track(name, output, pan, volume = 1) {
-    const url = new URL('./assets/nature/' + name + '.mp3', import.meta.url);
+    const url = media('nature/'+name+'.mp3');
     try {
       const response = await fetch(url, {signal:load.signal});
       if (!response.ok) throw Error(String(response.status));

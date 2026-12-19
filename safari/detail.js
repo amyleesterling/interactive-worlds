@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {localModels} from './roster.js';
+import {media} from './media.js';
 
 // Cubic Hermite midpoints follow the tangent planes at both ends of an
 // edge. Keep UV splits, and pin edges with split normals to avoid cracks.
@@ -90,7 +91,7 @@ export function encounterDetail(root,id){
     }
     if(!textures||id==='zebra'||localModels.has(id))return;
     try{
-      const map=await new T.TextureLoader().loadAsync(new URL('./assets/detail/'+id+'.webp',import.meta.url).href);
+      const map=await new T.TextureLoader().loadAsync(media('detail/'+id+'.webp').href);
       if(version!==turn){map.dispose();return;}
       map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
       hi=map;
