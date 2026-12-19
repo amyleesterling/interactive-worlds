@@ -17,8 +17,8 @@ if(await readModule(join(source,'../vendor/three.module.min.js'))!==await readMo
 // Only these files go into the Pages site. The film, 3D models, music,
 // wildlife recordings and guide audio stream from the static media project.
 const files=(
-  'index.html credits.html hide.html safari.vtt style.css driver.css journal.css titles.css '+
-  'assets/cover.jpg assets/dawn.webp assets/elephant.svg assets/guide.webp assets/plain.webp assets/safari.svg assets/soil.webp assets/touch.png '+
+  'index.html credits.html hide.html drive.vtt safari.vtt style.css driver.css journal.css titles.css '+
+  'assets/cover.jpg assets/dawn.webp assets/elephant-twig.jpg assets/elephant.svg assets/guide.webp assets/plain.webp assets/safari.svg assets/soil.webp assets/touch.png '+
   'vendor/BufferGeometryUtils.js vendor/GLTFLoader.js wing-input.js '+
   'behaviors.js cats.js closeup.js closing.js controls.js daylight.js detail.js drive.js encounter-parts.js encounters.js eyes.js '+
   'field-life.js footholds.js groom.js ground.js guide.js habitat.js hide-land.js hide.js horizon.js jeep.js journal.js lines.js '+
@@ -42,7 +42,7 @@ for(const file of files){
     const charset='<meta charset="utf-8">';
     bytes=replace(bytes,charset,charset+'\n  <meta http-equiv="Content-Security-Policy" content="'+policy+'">');
   }
-  if(file==='index.html')bytes=replace(bytes,'assets/safari.mp4',media+'/safari.mp4',2);
+  if(file==='index.html')bytes=replace(bytes,'assets/drive.mp4',media+'/drive.mp4',2);
   if(file==='credits.html')bytes=replace(bytes,'../vendor/three.LICENSE','../vendor/LICENSE-three.txt');
   if(file==='xr.js')bytes=replace(bytes,'../wing-input.js','./wing-input.js');
   if(file==='media.js'){
