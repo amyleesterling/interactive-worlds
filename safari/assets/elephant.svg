@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" role="img" aria-labelledby="name">
+  <title id="name">Safari</title>
+  <defs>
+    <linearGradient id="daybreak" x2="0" y2="1">
+      <stop stop-color="#ffedab"/>
+      <stop offset=".55" stop-color="#ffba61"/>
+      <stop offset="1" stop-color="#f47644"/>
+    </linearGradient>
+    <clipPath id="sun"><circle cx="75" cy="75" r="71"/></clipPath>
+    <path id="a" fill-rule="evenodd" d="M2 111C2 95 19 89 44 83V77C44 66 40 61 31 61C25 61 21 64 21 71C21 78 17 81 12 81C7 81 4 78 4 73C4 63 18 55 36 55C55 55 63 63 63 79V111C63 118 66 120 72 117L74 121C71 126 65 129 58 129C51 129 46 126 44 119C37 125 30 130 21 130C9 130 2 123 2 111ZM44 90C28 93 21 99 21 108C21 116 25 120 31 120C36 120 40 117 44 113Z"/>
+  </defs>
+  <g id="mark">
+    <circle cx="75" cy="75" r="74" fill="#fff2ca"/>
+    <g clip-path="url(#sun)">
+      <rect width="150" height="150" fill="url(#daybreak)"/>
+      <path fill="#fff7cf" d="M12 47L51 45L41 48H12ZM-4 52L38 51L29 53H-4ZM116 89L159 87V90H110ZM94 34L144 32V35H99Z"/>
+      <path fill="#ea793e" d="M0 68L26 82L52 88L76 95L104 91L132 83L154 84V150H0Z"/>
+      <path fill="#bd5533" d="M-4 88Q29 82 54 94T106 95Q121 87 157 97V150H-4Z"/>
+      <g fill="#113b37">
+        <path d="M44 29Q51 27 56 31Q59 25 68 24Q60 28 57 35Q52 30 44 29ZM68 19Q74 18 77 21Q80 17 86 17Q80 20 78 24Q74 21 68 19Z"/>
+        <path d="M-3 109Q35 103 61 106Q105 109 156 101V160H-3Z"/>
+        <path d="M30 101L22 90L25 102L14 96L23 107L10 103L17 110L38 111L35 99L32 104L30 94ZM117 110L122 96L122 104L132 91L129 103L144 96L134 106L156 99V112Z"/>
+        <path d="M38 74Q38 83 33 90L32 99L38 100L46 88L50 79L55 78L53 90L61 105L72 105Q73 102 67 99L64 87L66 79L80 81L84 90L90 104L101 104Q101 100 96 98L96 77L85 68Z" fill="#28554a"/>
+        <path d="M34 65Q36 51 49 49C58 47 62 50 70 48C78 39 86 37 94 41Q104 40 108 52C111 63 114 68 119 67C125 65 121 48 127 43Q129 41 133 43L131 47L129 46C126 56 134 73 123 79Q116 84 106 75L98 69L92 78L88 93L88 101Q92 103 92 108L75 108C75 98 77 94 74 87C69 90 59 91 51 86L48 94L49 101Q53 104 52 109H35L38 92Q35 79 34 70Q32 75 30 83Q30 90 24 93L25 85L28 81C29 75 29 70 34 65Z"/>
+      </g>
+      <path fill="#ffca74" d="M70 51Q77 41 91 43C79 43 75 51 75 58Q75 70 83 75Q88 74 90 61C91 76 84 84 77 76Q69 69 70 51Z"/>
+      <path fill="#fff1cf" d="M97 67Q106 72 117 58Q114 72 99 72Q95 71 97 67Z"/>
+      <circle cx="99" cy="55" r="1.9" fill="#ffe2a0"/>
+      <path fill="#f39748" d="M32 116Q83 119 115 112Q90 122 32 116ZM59 123L90 122Q77 126 59 123Z"/>
+    </g>
+  </g>
+</svg>
